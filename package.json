@@ -1,0 +1,42 @@
+{
+  "name": "ai-wrap",
+  "version": "0.1.0",
+  "description": "Turn your local Claude Code and Codex usage logs into a 15-second portrait recap video",
+  "type": "module",
+  "bin": {
+    "ai-wrap": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "fonts",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "prepack": "tsc -p tsconfig.build.json",
+    "cli": "bun src/cli.ts"
+  },
+  "keywords": [
+    "claude-code",
+    "codex",
+    "usage",
+    "wrapped",
+    "cli",
+    "video"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@napi-rs/canvas": "1.2.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}
