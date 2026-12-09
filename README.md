@@ -1,0 +1,130 @@
+# ai-wrap
+
+ai-wrap reads the usage logs Claude Code and Codex already keep on your machine and turns a year of them into a 15-second portrait video: session starts, total tokens and how much of your input came from the prompt cache.
+
+It writes three files into the folder you run it from:
+
+- `ai-wrap-2026.mp4`: 1080×1920, 15 seconds, silent, H.264
+- `ai-wrap-2026.png`: the closing frame, as a poster
+- `ai-wrap-2026.txt`: the same numbers as text, to paste next to the video
+
+It never replaces a file. If `ai-wrap-2026.mp4` is already there, the next run writes `ai-wrap-2026-2.*`.
+
+Nothing leaves your machine. ai-wrap makes no network requests, and the files it writes hold counts and dates only (no prompts, code, paths, project names or account IDs).
+
+## Run it
+
+ai-wrap is not on npm yet. Until it is, build a package from a checkout and run that:
+
+```bash
+git clone <this repository> ai-wrap && cd ai-wrap
+pnpm i
+npm pack                                  # builds dist/ and writes ai-wrap-0.1.0.tgz
+cd ~/Movies                               # files go to the folder you run it from
+npx --yes --package ~/path/to/ai-wrap/ai-wrap-0.1.0.tgz ai-wrap
+```
+
+From a checkout you can also run the source directly with `bun src/cli.ts` or the built file with `node dist/cli.js`.
+
+Once it is published, `npx ai-wrap` and `bunx ai-wrap` will work too. Installing the package needs the network; reading logs and rendering do not.
+
+You need:
+
+- Node 20 or newer. Codex stores older sessions as `.jsonl.zst`, and Node only reads those from 22.15. On older Node those files are skipped and the summary says how many.
+- FFmpeg with the libx264 encoder on your `PATH` (`brew install ffmpeg` on macOS), or pass `--ffmpeg <path>`. Without it you still get the poster and the text, and ai-wrap exits with code 3.
+
+I have only tested it on macOS (Apple silicon). The renderer is [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas), which ships prebuilt binaries for macOS, Linux and Windows and has no install scripts, so it should work elsewhere, but I haven't checked Linux or Windows yet.
+
+## Examples
+
+```bash
+ai-wrap                          # this year so far, default log folders
+ai-wrap --dry-run                # print the numbers, write nothing
+ai-wrap --year 2025 -o ~/Movies  # a past year, into another folder
+ai-wrap --tz Europe/Berlin       # bucket dates and hours in another time zone
+ai-wrap --json --dry-run         # the summary as JSON on stdout
+ai-wrap --demo                   # the built-in sample (made-up numbers)
+```
+
+Run `ai-wrap --help` for every option.
+
+## Which logs it reads
+
+By default ai-wrap looks in:
+
+- Claude Code: `$CLAUDE_CONFIG_DIR`, `~/.claude` and `~/.config/claude` (it reads the `projects/` folder inside each)
+- Codex: `$CODEX_HOME` and `~/.codex` (it reads `sessions/` and `archived_sessions/`)
+
+If you use several Claude Code or Codex accounts with separate config folders, add each one:
+
+```bash
+ai-wrap --claude-root ~/.claude-work --claude-root ~/.claude-personal --codex-root ~/codex-backup
+```
+
+Each `--claude-root` can be a config folder or its `projects/` folder. Each `--codex-root` can be a Codex home or a sessions folder. Add `--no-default-roots` to read only the folders you list. ai-wrap does not guess which account a log belongs to; a folder is just a folder.
+
+It only opens session logs inside those folders (`*.jsonl` for Claude Code, `rollout-*.jsonl`, `.jsonl.zst` and `.jsonl.gz` for Codex). It doesn't follow symlinks below the folder you pick, and it never writes to the log folders.
+
+## What it counts
+
+**Session starts.** Top-level sessions that started in the year. Claude Code subagents and Codex subagent threads add tokens but don't count as sessions. A session you started last December and resumed in January adds January tokens but not a January start.
+
+**Total tokens.** Input plus output. Cache reads are already part of input, so they are not added again. Reasoning tokens are already part of output, so they are not added either. For Claude Code, ai-wrap adds uncached tokens, cache writes and cache reads, as Anthropic defines it. Codex already reports cached tokens inside its input count.
+
+**Caching.** Cache reads divided by input, over the records that report cache reads. It measures token volume. A cache hit rate would count requests instead, and neither number says anything about cost.
+
+**Busiest hour.** The local hour with the most session starts. It is left out when there are fewer than five starts or two hours tie.
+
+ai-wrap never shows money. Subscription plans, credits and invoices are not in these logs, and a token count priced at API rates is not what you paid.
+
+### Duplicates
+
+- Claude Code writes one record per streamed content block, all with the same message ID. ai-wrap counts each message once and keeps the largest output count.
+- Forked, resumed or copied Claude Code transcripts repeat messages with the same IDs, so they count once too.
+- Newer Codex logs write one usage record per model response with a response ID. ai-wrap counts each ID once.
+- Older Codex logs only write running totals. ai-wrap counts the increase over the previous total in the same file, skips repeated totals and falls back to the record's own usage after a reset.
+- Codex subagent logs start with a copy of the parent's history. ai-wrap skips that copy.
+- A log that shows up in two folders (a backup, say) is read twice, but its records count once.
+
+### Dates and coverage
+
+Dates and hours use your system time zone, or `--tz`. The year runs from local midnight on Jan 1 to local midnight on the next Jan 1, or to now for the current year.
+
+The dates in the video are the first and last days ai-wrap found usage for. They start on Jan 1 only if your logs go back that far. Logs you no longer have can't be counted:
+
+- Claude Code removes local transcripts after 30 days by default (the `cleanupPeriodDays` setting). If you never changed it, a December run only sees about a month of Claude Code.
+- Logs from other machines, deleted logs and logs from versions that didn't record usage are missing too.
+
+When one tool's logs start more than two weeks after the other's, the video marks that tool with `*` and the footer says when its logs start, e.g. `*CLAUDE CODE LOGS FROM NOV 5`. The text file says the same. `--dry-run` prints per-tool dates, file counts and any lines it skipped.
+
+Your totals can be very different from someone else's, or from a tool that prices usage. Agents that run many short sessions, heavy prompt caching and long Codex threads all push the numbers up.
+
+### Formats it understands
+
+| Tool | Files | Usage fields |
+| --- | --- | --- |
+| Claude Code | `projects/<project>/<session>.jsonl` and `<session>/subagents/agent-*.jsonl` | `assistant` records with `message.usage` (`input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`) |
+| Codex | `sessions/YYYY/MM/DD/rollout-*.jsonl[.zst\|.gz]`, `archived_sessions/` | `token_usage_record` (per response) and `event_msg` `token_count` (running totals), `session_meta` for starts |
+
+Claude Code and Codex don't document these files, and they change between releases. I checked them against Claude Code 2.1 and Codex 0.63 to 0.171. Records that don't have these fields are skipped, and very old Codex logs without usage records count as files without usage. A broken line is skipped and counted; an unfinished last line (a log still being written) is counted separately.
+
+## Fonts and licenses
+
+The video uses two bundled fonts, so it looks the same on every machine and nothing is downloaded at runtime:
+
+- Encode Sans Condensed Black, SIL Open Font License 1.1 (`fonts/EncodeSansCondensed-OFL.txt`)
+- DejaVu Sans Mono, Bitstream Vera license with public domain changes (`fonts/DejaVu-LICENSE.txt`)
+
+ai-wrap itself is MIT licensed.
+
+## Development
+
+```bash
+pnpm i
+bun test              # unit and CLI tests, all on generated sample logs
+bun run typecheck
+bun run build         # dist/ for Node
+bun src/cli.ts --demo # render the sample into the current folder
+```
+
+The tests never read your real logs: they point `HOME` at a temporary folder.
