@@ -157,7 +157,7 @@ export function receiptText(summary: Summary): ReceiptText {
   return {
     year,
     dateRange,
-    footerLeft: partial ? `*${partial.name.toUpperCase()} LOGS FROM ${shortDate(partial.firstDate!)}` : dates.length ? `${dates.join(" – ")}, ${year}` : year,
+    footerLeft: partial ? `*${partial.name.toUpperCase()} LOGS FROM ${shortDate(partial.firstDate!)}` : dates.length ? dates.join(" – ") : year,
     footerRight: summary.yearToDate ? "YEAR TO DATE" : "FULL YEAR",
     intro: (shown.length > 0 ? shown : summary.providers).map((p) => p.name.toUpperCase()).join(" + "),
     closing: summary.yearToDate ? ["Year", "to date"] : ["Full", "year"],
@@ -282,9 +282,8 @@ export class ReceiptRenderer {
     const pricing = this.summary.pricing
     if (pricing) {
       const date = `${shortDate(pricing.asOf)}, ${pricing.asOf.slice(0, 4)}`
-      const tier = pricing.assumedStandardTierRecords > 0
       const cache = pricing.assumedFiveMinuteWriteRecords > 0 || pricing.assumedThirtyMinuteWriteRecords > 0 || pricing.unknownCodexWriteRecords > 0
-      const qualification = tier && cache ? " · TIER & CACHE ESTIMATES" : tier ? " · STANDARD TIER ASSUMED" : cache ? " · CACHE WRITE ESTIMATES" : ""
+      const qualification = cache ? " · CACHE WRITE ESTIMATES" : ""
       a.label(`USD ESTIMATE · ${date}${qualification}`, x + 2, y + 251, 19, ink, { opacity: ease(p * 3 - 2) })
     }
   }
@@ -347,12 +346,23 @@ export class ReceiptRenderer {
 
     const box = top + 468
     a.rect(left - 4, box, right - left + 8, 290, ink)
-    a.label("CACHING", left + 20, box + 22, 26, light, { tracking: 3 })
     const cacheProgress = scene >= 3 ? 1 : ease((t - sceneStarts[2] - 0.6) / 1.6)
     const percent = text.cacheValue ?? 0
-    a.label(text.cacheValue === null ? "—" : `${Math.round(percent * cacheProgress)}%`, left + 12, box + 52, 128, lime, { face: display, tracking: -3 })
     const cells = 50
     const barWidth = right - left - 40
+    const pricing = this.summary.pricing
+    const title = pricing
+      ? pricing.amountUSD !== null && pricing.unpricedRecords > 0 ? "API-RATE SUBTOTAL" : "API-RATE ESTIMATE"
+      : "CACHING"
+    const value = pricing
+      ? usd(pricing.amountUSD)
+      : text.cacheValue === null ? "—" : `${Math.round(percent * cacheProgress)}%`
+    const highlightOptions = { face: display, tracking: -3 }
+    const highlightWidth = a.width(value, 128, display, highlightOptions.tracking)
+    const highlightSize = Math.min(128, Math.floor(128 * barWidth / highlightWidth))
+    const highlightTop = box + (pricing ? 42 : 52)
+    a.label(title, left + 20, box + 22, 26, light, { tracking: 3 })
+    a.label(value, left + 12, highlightTop, highlightSize, lime, highlightOptions)
     for (let i = 0; i < cells; i++) {
       const filled = i < (percent / 2) * cacheProgress
       a.rect(left + 20 + (barWidth * i) / cells, box + 202, barWidth / cells - 3, 26, filled ? lime : "#52635c")

@@ -42,6 +42,29 @@ describe("cli", () => {
     expect(missing.stderr).toContain("not found")
   })
 
+  test("busiest hour defaults to local time and follows --tz", () => {
+    const home = tempDir("ai-wrap-home-")
+    for (let day = 1; day <= 5; day++) {
+      const timestamp = `2025-01-0${day}T18:30:00Z`
+      const session = `session-${day}`
+      writeJSONL(join(home, ".claude", "projects", "fixture", `${session}.jsonl`), [
+        claudeUser({ session, at: timestamp }),
+        claudeAssistant({ session, id: `msg_${day}`, at: timestamp }),
+      ])
+    }
+    const options = { cwd: home, home, env: { TZ: "Asia/Kathmandu" } }
+    const args = ["--year", "2025", "--dry-run", "--json"]
+    const local = run(args, options)
+    expect(local.code).toBe(0)
+    expect(JSON.parse(local.stdout)).toMatchObject({ sessions: 5, peakHour: 0 })
+    expect(local.stderr).toContain("Busiest hour    12:00 am")
+
+    const utc = run([...args, "--tz", "UTC"], options)
+    expect(utc.code).toBe(0)
+    expect(JSON.parse(utc.stdout)).toMatchObject({ timeZone: "UTC", sessions: 5, peakHour: 18 })
+    expect(utc.stderr).toContain("Busiest hour    6:00 pm")
+  })
+
   test("writes the video, poster and text into the invoking directory and never overwrites", () => {
     const home = fakeHome()
     const cwd = tempDir("ai-wrap-cwd-")

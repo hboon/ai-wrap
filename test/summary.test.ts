@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { demoSummary } from "../src/demo.ts"
-import { compact } from "../src/format.ts"
+import { compact, hourLabel } from "../src/format.ts"
 import { emptyPricing } from "../src/pricing.ts"
 import { FPS, ReceiptRenderer, receiptText } from "../src/render/receipt.ts"
 import { shareText } from "../src/share.ts"
@@ -78,6 +78,12 @@ describe("summary", () => {
     expect([999, 1_000, 999_499, 999_500, 106_000_000, 999_499_999, 999_500_000, 4_249_000_000, 123_183_928_032].map(compact)).toEqual(["999", "1K", "999K", "1M", "106M", "999M", "1B", "4.2B", "123B"])
   })
 
+  test("formats midnight, noon and both halves of the clock", () => {
+    expect([0, 1, 11, 12, 13, 23].map(hourLabel)).toEqual([
+      "12:00 am", "1:00 am", "11:00 am", "12:00 pm", "1:00 pm", "11:00 pm",
+    ])
+  })
+
   test("local midnight is correct across a DST change", () => {
     expect(new Date(localMidnight(2026, 3, 29, "Europe/Berlin")).toISOString()).toBe("2026-03-28T23:00:00.000Z")
     expect(new Date(localMidnight(2026, 3, 30, "Europe/Berlin")).toISOString()).toBe("2026-03-29T22:00:00.000Z")
@@ -90,21 +96,21 @@ describe("demo sample", () => {
     const text = receiptText(demoSummary())
     expect(text).toMatchObject({
       dateRange: "JAN1–DEC8",
-      footerLeft: "JAN 1 – DEC 8, 2026",
+      footerLeft: "JAN 1 – DEC 8",
       footerRight: "YEAR TO DATE",
       intro: "CLAUDE CODE + CODEX",
       sessionLines: ["726 CLAUDE CODE", "458 CODEX"],
       tokenLines: ["100M INPUT", "6M OUTPUT"],
       cacheValue: 78,
       cacheDetail: "78M OF 100M INPUT TOKENS WERE CACHE READS",
-      peak: "22:00",
+      peak: "10:00 pm",
     })
   })
 
   test("keeps the receipt year separate for a single day or missing dates", () => {
     const sample = demoSummary()
     expect(receiptText({ ...sample, firstDate: sample.lastDate })).toMatchObject({
-      year: "2026", dateRange: "DEC8", footerLeft: "DEC 8, 2026",
+      year: "2026", dateRange: "DEC8", footerLeft: "DEC 8",
     })
     expect(receiptText({ ...sample, firstDate: null, lastDate: null })).toMatchObject({
       year: "2026", dateRange: "", footerLeft: "2026",
@@ -123,7 +129,7 @@ describe("demo sample", () => {
     const fillText = ctx.fillText.bind(ctx)
     const counters: { x: number; right: number; font: string; tracking: string; value: string }[] = []
     ctx.fillText = (value, x, y, maxWidth) => {
-      if (ctx.font.endsWith("AIWrapDisplay") && /^[\d$]/.test(value) && !value.endsWith("%")) {
+      if (y < 900 && ctx.font.endsWith("AIWrapDisplay") && /^[\d$]/.test(value)) {
         counters.push({ x, right: x + ctx.measureText(value).width, font: ctx.font, tracking: ctx.letterSpacing, value })
       }
       fillText(value, x, y, maxWidth)
@@ -145,5 +151,58 @@ describe("demo sample", () => {
       expect(counters[2].right).toBeLessThan(784)
     }
     expect(counters.map(({ value }) => value)).toEqual(["42,418", "384B", "$12,345,679"])
+  })
+
+  test("highlights the same subtotal and keeps the cache bar and description", () => {
+    const sample = demoSummary()
+    const formattedSubtotal = "$105,081"
+    const pricing = {
+      ...sample.pricing!,
+      amountUSD: "105080.50",
+      assumedStandardTierRecords: 1,
+      unpricedRecords: 1,
+    }
+    const renderer = new ReceiptRenderer({ ...sample, pricing })
+    const ctx = renderer.canvas.getContext("2d")
+    const labels: string[] = []
+    const fillText = ctx.fillText.bind(ctx)
+    ctx.fillText = (value, x, y, maxWidth) => {
+      labels.push(value)
+      if (value === formattedSubtotal) {
+        const metrics = ctx.measureText(value)
+        expect(x + metrics.width).toBeLessThan(784)
+        if (ctx.fillStyle === "#dffc55") expect(y + metrics.actualBoundingBoxDescent).toBeLessThan(1104)
+      }
+      fillText(value, x, y, maxWidth)
+    }
+    const barColors: string[] = []
+    const fillRect = ctx.fillRect.bind(ctx)
+    ctx.fillRect = (x, y, width, height) => {
+      if (y === 1110) barColors.push(String(ctx.fillStyle))
+      fillRect(x, y, width, height)
+    }
+    renderer.drawFrame(14)
+    expect(labels.filter((label) => label === formattedSubtotal)).toHaveLength(2)
+    expect(labels).toContain("API-RATE SUBTOTAL")
+    expect(labels).toContain("78M OF 100M INPUT TOKENS WERE CACHE READS")
+    expect(labels).toContain("10:00 pm")
+    expect(labels).not.toContain("78%")
+    expect(labels.some((label) => label.includes("TIER"))).toBe(false)
+    expect(barColors.filter((color) => color === "#dffc55")).toHaveLength(39)
+    expect(barColors).toHaveLength(50)
+
+    sample.pricing = null
+    const hidden = new ReceiptRenderer(sample)
+    const hiddenCtx = hidden.canvas.getContext("2d")
+    const hiddenLabels: string[] = []
+    const hiddenFillText = hiddenCtx.fillText.bind(hiddenCtx)
+    hiddenCtx.fillText = (value, x, y, maxWidth) => {
+      hiddenLabels.push(value)
+      hiddenFillText(value, x, y, maxWidth)
+    }
+    hidden.drawFrame(14)
+    expect(hiddenLabels).toContain("CACHING")
+    expect(hiddenLabels).toContain("78%")
+    expect(hiddenLabels.some((label) => label.includes("API") || label.includes("$"))).toBe(false)
   })
 })

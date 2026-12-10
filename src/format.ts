@@ -14,5 +14,5 @@ export function compact(n: number): string {
 }
 
 export function hourLabel(hour: number): string {
-  return `${String(hour).padStart(2, "0")}:00`
+  return `${hour % 12 || 12}:00 ${hour < 12 ? "am" : "pm"}`
 }
