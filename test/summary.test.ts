@@ -4,7 +4,7 @@ import { compact, hourLabel } from "../src/format.ts"
 import { emptyPricing } from "../src/pricing.ts"
 import { FPS, ReceiptRenderer, receiptText } from "../src/render/receipt.ts"
 import { shareText } from "../src/share.ts"
-import { buildSummary, cachePercent } from "../src/summary.ts"
+import { buildSummary, cachePercent, publicSummary } from "../src/summary.ts"
 import { localMidnight, yearPeriod } from "../src/time.ts"
 import { emptySourceStats, type ProviderResult } from "../src/usage.ts"
 
@@ -61,10 +61,11 @@ describe("summary", () => {
     expect(claude.partial).toBe(true)
     expect(summary.firstDate).toBe("2026-01-02")
     const text = receiptText(summary)
-    expect(text.footerLeft).toBe("*CLAUDE CODE LOGS FROM NOV 5")
-    expect(text.sessionLines[0]).toBe("1 CLAUDE CODE*")
+    expect(text).not.toHaveProperty("footerLeft")
+    expect(text.sessionLines[0]).toBe("1 CLAUDE CODE")
     expect(text.dateRange).toBe("JAN2–DEC9")
     expect(shareText(summary)).toContain("Claude Code logs on my machine only go back to Nov 5.")
+    expect(publicSummary(summary).providers[0]).toMatchObject({ partial: true, firstDate: "2026-11-05" })
     expect(summary.notes.join(" ")).toContain("30 days")
   })
 
@@ -96,7 +97,6 @@ describe("demo sample", () => {
     const text = receiptText(demoSummary())
     expect(text).toMatchObject({
       dateRange: "JAN1–DEC8",
-      footerLeft: "JAN 1 – DEC 8",
       footerRight: "YEAR TO DATE",
       intro: "CLAUDE CODE + CODEX",
       sessionLines: ["726 CLAUDE CODE", "458 CODEX"],
@@ -110,10 +110,10 @@ describe("demo sample", () => {
   test("keeps the receipt year separate for a single day or missing dates", () => {
     const sample = demoSummary()
     expect(receiptText({ ...sample, firstDate: sample.lastDate })).toMatchObject({
-      year: "2026", dateRange: "DEC8", footerLeft: "DEC 8",
+      year: "2026", dateRange: "DEC8",
     })
     expect(receiptText({ ...sample, firstDate: null, lastDate: null })).toMatchObject({
-      year: "2026", dateRange: "", footerLeft: "2026",
+      year: "2026", dateRange: "",
     })
   })
 

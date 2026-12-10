@@ -53,8 +53,24 @@ test.each([
   const receipt = receiptText(summary)
   expect(receipt.intro).toBe(artNames.join(" + "))
   expect(receipt.sessionLines.map((line) => line.replace(/^\d+ /, ""))).toEqual([...artNames])
-  expect(receipt.footerLeft).not.toMatch(/CLAUDE CODE|CODEX/)
+  expect(receipt).not.toHaveProperty("footerLeft")
   expect(Array.from(shareText(summary).match(/Claude Code|Codex/g) ?? [])).toEqual([...shareNames])
+})
+
+test("the bottom-left artwork is independent of the log coverage dates", () => {
+  const sample = demoSummary()
+  const partial = {
+    ...sample,
+    providers: sample.providers.map((p) => p.provider === "claude" ? { ...p, partial: true, firstDate: "2026-11-05" } : p),
+  }
+  const variants = [sample, partial, { ...sample, firstDate: sample.lastDate }, { ...sample, firstDate: null, lastDate: null }]
+  const footer = (summary: typeof sample) => {
+    const renderer = new ReceiptRenderer(summary)
+    renderer.drawFrame(POSTER_TIME)
+    return Buffer.from(renderer.canvas.getContext("2d").getImageData(0, 1800, 700, 120).data)
+  }
+  const expected = footer(sample)
+  for (const variant of variants.slice(1)) expect(footer(variant)).toEqual(expected)
 })
 
 test("the branded QR decodes to the marketing URL from the whole poster at full and half size", async () => {

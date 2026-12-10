@@ -17,7 +17,6 @@ const LOGICAL_H = 1600
 const ink = "#11221a"
 const lime = "#dffc55"
 const light = "#eaf2da"
-const pale = "#adbdac"
 const dark = "#0c1612"
 const rule = "#506354"
 
@@ -136,7 +135,6 @@ class Art {
 export interface ReceiptText {
   year: string
   dateRange: string
-  footerLeft: string
   footerRight: string
   intro: string
   closing: string[]
@@ -154,15 +152,13 @@ export function receiptText(summary: Summary): ReceiptText {
   const dates = first && last ? (first === last ? [last] : [first, last]).map(shortDate) : []
   const dateRange = dates.map((date) => date.replace(" ", "")).join("–")
   const shown = usedProviders(summary)
-  const partial = shown.find((p) => p.partial && p.firstDate)
   return {
     year,
     dateRange,
-    footerLeft: partial ? `*${partial.name.toUpperCase()} LOGS FROM ${shortDate(partial.firstDate!)}` : dates.length ? dates.join(" – ") : year,
     footerRight: summary.yearToDate ? "YEAR TO DATE" : "FULL YEAR",
     intro: shown.map((p) => p.name.toUpperCase()).join(" + "),
     closing: summary.yearToDate ? ["Year", "to date"] : ["Full", "year"],
-    sessionLines: shown.map((p) => `${grouped(p.sessions)} ${p.name.toUpperCase()}${p.partial ? "*" : ""}`),
+    sessionLines: shown.map((p) => `${grouped(p.sessions)} ${p.name.toUpperCase()}`),
     tokenLines: [`${compact(summary.input)} INPUT`, `${compact(summary.output)} OUTPUT`],
     cacheValue: summary.cachePercent,
     cacheDetail: summary.cachePercent === null ? "THESE LOGS DO NOT REPORT CACHE READS" : `${compact(summary.cacheRead)} OF ${compact(summary.cacheKnownInput)} INPUT TOKENS WERE CACHE READS`,
@@ -242,7 +238,6 @@ export class ReceiptRenderer {
     a.line(58, 96, a.w - 58, 96, rule)
     const footer = a.h - 82
     a.line(58, footer - 22, a.w - 58, footer - 22, rule)
-    a.label(this.text.footerLeft, 58, footer, 24, pale, { tracking: 1 })
     a.label(this.text.footerRight, a.w - 58, footer, 24, lime, { tracking: 1, align: 1 })
   }
 

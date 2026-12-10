@@ -120,7 +120,7 @@ The dates in the video are the first and last days ai-wrap found usage for. They
 - Claude Code removes local transcripts after 30 days by default (the `cleanupPeriodDays` setting). If you never changed it, a December run only sees about a month of Claude Code.
 - Logs from other machines, deleted logs and logs from versions that didn't record usage are missing too.
 
-When one tool's logs start more than two weeks after the other's, the video marks that tool with `*` and the footer says when its logs start, e.g. `*CLAUDE CODE LOGS FROM NOV 5`. The text file says the same. `--dry-run` prints per-tool dates, file counts and any lines it skipped.
+When one tool's logs start more than two weeks after the other's, the text file notes when that tool's logs start. The JSON summary also flags shorter coverage. `--dry-run` prints per-tool dates, file counts and any lines it skipped.
 
 Your totals can be very different from someone else's, or from a tool that prices usage. Agents that run many short sessions, heavy prompt caching and long Codex threads all push the numbers up.
 
