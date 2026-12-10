@@ -250,13 +250,17 @@ describe("Codex adapter", () => {
 
   test("an unreadable gzip log is reported instead of stopping the run", async () => {
     const dir = tempDir()
-    const file = join(dir, "rollout-locked.jsonl.gz")
-    const { writeFileSync, chmodSync } = await import("node:fs")
-    const { gzipSync } = await import("node:zlib")
-    writeFileSync(file, gzipSync(Buffer.from("{}\n")))
-    chmodSync(file, 0o000)
+    const file = join(dir, "rollout-invalid.jsonl.gz")
+    const { writeFileSync } = await import("node:fs")
+    writeFileSync(file, Buffer.from("not a gzip stream"))
     const adapter = codexAdapter(period2026)
     await adapter.readFile(file, 0)
+    expect(adapter.summarize().stats.unreadableFiles).toBe(1)
+  })
+
+  test("a missing compressed log reports the underlying read error", async () => {
+    const adapter = codexAdapter(period2026)
+    await adapter.readFile(join(tempDir(), "rollout-missing.jsonl.gz"), 0)
     expect(adapter.summarize().stats.unreadableFiles).toBe(1)
   })
 })

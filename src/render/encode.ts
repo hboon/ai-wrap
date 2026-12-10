@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process"
 import { once } from "node:events"
-import { DURATION, FPS, HEIGHT, ReceiptRenderer, WIDTH } from "./receipt.ts"
+import { DURATION, FPS, HEIGHT, type ReceiptRenderer, WIDTH } from "./receipt.ts"
 
 export interface FFmpegCheck {
   ok: boolean
@@ -8,6 +8,7 @@ export interface FFmpegCheck {
 }
 
 export function checkFFmpeg(binary: string): FFmpegCheck {
+  if (process.platform === "win32" && /\.(cmd|bat)$/i.test(binary)) return { ok: false, reason: "--ffmpeg must point to an executable (ffmpeg.exe), not a batch script" }
   const result = spawnSync(binary, ["-hide_banner", "-encoders"], { encoding: "utf8", timeout: 15_000 })
   if (result.error) return { ok: false, reason: `could not run ${binary} (${(result.error as NodeJS.ErrnoException).code ?? result.error.message})` }
   if (result.status !== 0) return { ok: false, reason: `${binary} -encoders exited with ${result.status}` }

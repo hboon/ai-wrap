@@ -26,13 +26,15 @@ export function zstdSupported(): boolean {
   return typeof (zlib as { createZstdDecompress?: unknown }).createZstdDecompress === "function"
 }
 
-function open(path: string): Readable {
+function open(path: string): { stream: Readable; incomplete: () => boolean } {
   const raw = createReadStream(path, { highWaterMark: 1024 * 1024 })
   const kind = compression(path)
-  if (!kind) return raw
-  const decompress = kind === "gzip" ? zlib.createGunzip() : (zlib as unknown as { createZstdDecompress: () => Transform }).createZstdDecompress()
+  if (!kind) return { stream: raw, incomplete: () => false }
+  const decompress = kind === "gzip" ? zlib.createGunzip() : (zlib as unknown as { createZstdDecompress: () => Transform & { bytesWritten: number } }).createZstdDecompress()
   // pipeline forwards read errors (permissions, I/O) to the decompressor, so the reader sees them.
-  return pipeline(raw, decompress, () => {})
+  const stream = pipeline(raw, decompress, () => {})
+  // Some Node versions stop at the first Zstandard frame without an error.
+  return { stream, incomplete: () => kind === "zstd" && (!raw.readableEnded || decompress.bytesWritten < raw.bytesRead) }
 }
 
 const NEWLINE = 0x0a
@@ -63,7 +65,8 @@ export async function* jsonRecords(path: string, markers: string[], stats: LineS
   }
 
   try {
-    for await (const chunk of open(path) as AsyncIterable<Buffer>) {
+    const input = open(path)
+    for await (const chunk of input.stream as AsyncIterable<Buffer>) {
       decoded += chunk.length
       let start = 0
       while (start < chunk.length) {
@@ -93,6 +96,7 @@ export async function* jsonRecords(path: string, markers: string[], stats: LineS
         start = newline + 1
       }
     }
+    if (input.incomplete()) stats.readError = true
   } catch {
     stats.readError = true
     return

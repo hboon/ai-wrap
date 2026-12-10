@@ -8,9 +8,7 @@ import { compact, grouped, hourLabel } from "./format.ts"
 import { zstdSupported } from "./lines.ts"
 import { chooseBase, publish } from "./output.ts"
 import { pricingLines } from "./pricing.ts"
-import { checkFFmpeg, encodeVideo } from "./render/encode.ts"
-import { POSTER_TIME, ReceiptRenderer } from "./render/receipt.ts"
-import { discoverRoots, type Provider } from "./roots.ts"
+import { discoverRoots, expandHome, tildify, type Provider } from "./roots.ts"
 import { scan } from "./scan.ts"
 import { shareText } from "./share.ts"
 import { publicSummary, type Summary } from "./summary.ts"
@@ -101,10 +99,6 @@ function parse(argv: string[]) {
   }
 }
 
-function tildify(path: string, home: string): string {
-  return path === home ? "~" : path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path
-}
-
 function summaryLines(summary: Summary): string[] {
   const range = summary.firstDate && summary.lastDate ? `${proseDate(summary.firstDate)} to ${proseDate(summary.lastDate)}, ${summary.year}` : String(summary.year)
   const lines = [
@@ -174,7 +168,7 @@ async function main(argv: string[]): Promise<number> {
     throw new UsageError("--no-default-roots needs at least one --claude-root or --codex-root")
   }
 
-  const outputDir = resolve(process.cwd(), values.output ?? ".")
+  const outputDir = resolve(process.cwd(), expandHome(values.output ?? ".", home))
   let summary: Summary
 
   if (values.demo) {
@@ -218,6 +212,11 @@ async function main(argv: string[]): Promise<number> {
     })
     if (showProgress) process.stderr.write("\r\x1b[K")
     summary = result.summary
+    if (result.unlistable) process.stderr.write(`Coverage: ${grouped(result.unlistable)} entries could not be listed or were skipped (including nested links).\n`)
+    const unsupported = summary.providers.reduce((sum, p) => sum + p.stats.unsupportedFiles, 0)
+    if (unsupported) process.stderr.write(`Coverage: ${grouped(unsupported)} compressed Codex logs skipped. Use a current LTS Node release (22.15+ for Zstandard).\n`)
+    const unreadable = summary.providers.reduce((sum, p) => sum + p.stats.unreadableFiles, 0)
+    if (unreadable) process.stderr.write(`Coverage: ${grouped(unreadable)} log files could not be read completely. Totals may be incomplete.\n`)
   }
 
   if (values["no-pricing"]) summary.pricing = null
@@ -235,9 +234,14 @@ async function main(argv: string[]): Promise<number> {
     return 0
   }
 
+  // Load the native renderer only when producing files, not for help, version or scans.
+  const { POSTER_TIME, ReceiptRenderer } = await import("./render/receipt.ts").catch((error: unknown) => {
+    throw new Error(`Could not load the renderer for ${process.platform}/${process.arch}. Install with optional dependencies on this platform (npx --include=optional), using a fresh cache if necessary. ${(error as Error).message}`)
+  })
+  const { checkFFmpeg, encodeVideo } = await import("./render/encode.ts")
   await mkdir(outputDir, { recursive: true })
   const writeVideo = !values["no-video"] && !values["poster-only"]
-  const ffmpeg = values.ffmpeg ?? process.env.AI_WRAP_FFMPEG ?? "ffmpeg"
+  const ffmpeg = expandHome(values.ffmpeg ?? process.env.AI_WRAP_FFMPEG ?? "ffmpeg", home)
   let videoProblem: string | undefined
   if (writeVideo) {
     const check = checkFFmpeg(ffmpeg)
@@ -304,7 +308,7 @@ async function main(argv: string[]): Promise<number> {
   say("Wrote")
   for (const path of written) say(`  ${tildify(path, home)}`)
   if (videoProblem) {
-    process.stderr.write(`No video: ${videoProblem}. Check that FFmpeg has libx264 (for example \`brew install ffmpeg\`), or pass --ffmpeg <path>.\n`)
+    process.stderr.write(`No video: ${videoProblem}. Install FFmpeg with libx264 (https://ffmpeg.org/download.html), or pass --ffmpeg <executable path>.\n`)
     return 3
   }
   return 0

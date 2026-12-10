@@ -26,10 +26,20 @@ Use `bunx ai-wrap` if you prefer Bun. To try it without reading your logs, run `
 
 You need:
 
-- Node 20 or newer. Reading compressed Codex logs (`.jsonl.zst`) requires Node 22.15 or newer. On older Node those files are skipped and the summary says how many.
-- For MP4 output, FFmpeg with the libx264 encoder on your `PATH` (`brew install ffmpeg` on macOS), or pass `--ffmpeg <path>`. If you request video and FFmpeg is missing, ai-wrap writes the poster and share text and exits with code 3.
+- A current LTS Node release, preferably Node 24 or newer (Node 22.15+ has Zstandard support). Node 20 and older Node 22 releases run the CLI in partial-history mode: compressed Codex logs (`.jsonl.zst`) are skipped and ai-wrap reports the missing coverage. Use a supported, patched Node release for full ordinary log history.
+- For MP4 output, [FFmpeg](https://ffmpeg.org/download.html) with the libx264 encoder on your `PATH`: for example, `brew install ffmpeg` on macOS or your Linux distribution’s FFmpeg package. On Windows, use a compatible `ffmpeg.exe` with libx264. FFmpeg is not bundled; check `ffmpeg -hide_banner -encoders` for libx264, or pass `--ffmpeg <executable path>`. If you request video and FFmpeg is missing or fails, ai-wrap writes the poster and share text and exits with code 3.
 
-The packaged CLI has been tested on macOS (Apple silicon). The renderer, [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas), ships prebuilt binaries for macOS, Linux and Windows. ai-wrap and its runtime dependencies use no install scripts.
+The packaged CLI has been tested on macOS (Apple silicon). Intel macOS, GNU Linux x64/ARM64, Linux musl x64/ARM64 and Windows x64/ARM64 have renderer prebuilds but await ai-wrap target testing. Use a supported 64-bit Node build for your OS, CPU and (on Linux) libc. npm installs the matching [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas) optional binary, not every platform binary. Do not copy installed dependencies between platforms. ai-wrap and its runtime dependencies use no install scripts.
+
+Help, version and dry runs do not need the native renderer. Poster and video output do.
+
+On Windows, if PowerShell blocks `npx.ps1`, use `npx.cmd`. Quote paths with spaces and use the real FFmpeg executable, not a batch file:
+
+```powershell
+npx.cmd ai-wrap --codex-root "~\.codex" -o "~\Videos" --ffmpeg "C:\Program Files\FFmpeg\bin\ffmpeg.exe"
+```
+
+In WSL, Linux Node uses the Linux home directory and Linux renderer. Pass explicit roots to read accessible Windows logs.
 
 ### Run offline
 
@@ -88,6 +98,8 @@ npx ai-wrap --claude-root ~/.claude-work --claude-root ~/.claude-personal --code
 
 Each `--claude-root` can be a config folder or its `projects/` folder. Each `--codex-root` can be a Codex home or a sessions folder. Add `--no-default-roots` to read only the folders you list. ai-wrap does not guess which account a log belongs to; a folder is just a folder.
 
+On native Windows, `~` means `%USERPROFILE%`. An existing directory in `CLAUDE_CONFIG_DIR` or `CODEX_HOME` is treated as one path even if its name contains commas.
+
 It only opens session logs inside those folders (`*.jsonl` for Claude Code, `rollout-*.jsonl`, `.jsonl.zst` and `.jsonl.gz` for Codex). It doesn't follow symlinks below the folder you pick, and it never writes to the log folders.
 
 ## What it counts
@@ -131,7 +143,7 @@ Your totals can be very different from someone else's, or from a tool that price
 | Claude Code | `projects/<project>/<session>.jsonl` and `<session>/subagents/agent-*.jsonl` | `assistant` records with `message.usage` (`input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`) |
 | Codex | `sessions/YYYY/MM/DD/rollout-*.jsonl[.zst\|.gz]`, `archived_sessions/` | `token_usage_record` (per response) and `event_msg` `token_count` (running totals), `session_meta` for starts |
 
-Claude Code and Codex don't document these files, and they change between releases. I checked them against Claude Code 2.1 and Codex 0.63 to 0.171. Records that don't have these fields are skipped, and very old Codex logs without usage records count as files without usage. A broken line is skipped and counted; an unfinished last line (a log still being written) is counted separately.
+Claude Code and Codex don't document these files, and they change between releases. I checked them against Claude Code 2.1 and Codex 0.63 to 0.171. Records that don't have these fields are skipped, and very old Codex logs without usage records count as files without usage. A broken line is skipped and counted; an unfinished last line (a log still being written) is counted separately. Some Node releases decode only the first frame of a concatenated Zstandard backup; ai-wrap reports incomplete reads when it detects unread compressed data. For such a backup, use a runtime that supports all frames or decompress it to JSONL first. Ordinary single-frame Codex logs and gzip logs do not have this limitation.
 
 ## Fonts and licenses
 
@@ -152,4 +164,4 @@ bun run build         # dist/ for Node
 bun src/cli.ts --demo # render the sample into the current folder
 ```
 
-The tests never read your real logs: they point `HOME` at a temporary folder.
+The tests never read your real logs: subprocesses use temporary `HOME` and `USERPROFILE` directories and isolated configuration variables.

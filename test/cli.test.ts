@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { spawnSync } from "node:child_process"
-import { chmodSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { cpSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync } from "node:fs"
+import { join, sep } from "node:path"
 import { claudeAssistant, claudeUser, codexMeta, codexTokenCount, SECRET, SECRET_PATH, tempDir, writeJSONL } from "./helpers.ts"
 
 const CLI = join(import.meta.dir, "..", "src", "cli.ts")
@@ -22,9 +22,25 @@ function fakeHome() {
   return home
 }
 
-function run(args: string[], options: { cwd: string; home: string; env?: Record<string, string> }) {
-  const env: Record<string, string> = { PATH: process.env.PATH ?? "", HOME: options.home, TZ: "UTC", ...options.env }
-  const result = spawnSync("bun", [CLI, ...args], { cwd: options.cwd, env, encoding: "utf8", timeout: 120_000 })
+function run(args: string[], options: { cwd: string; home: string; env?: Record<string, string>; preload?: string; cli?: string }) {
+  const env: Record<string, string> = {
+    PATH: process.env.PATH ?? "",
+    HOME: options.home,
+    USERPROFILE: options.home,
+    APPDATA: join(options.home, "AppData", "Roaming"),
+    LOCALAPPDATA: join(options.home, "AppData", "Local"),
+    XDG_CONFIG_HOME: join(options.home, ".config"),
+    TEMP: options.home,
+    TMP: options.home,
+    TMPDIR: options.home,
+    TZ: "UTC",
+    ...options.env,
+  }
+  for (const key of ["SystemRoot", "WINDIR", "ComSpec", "PATHEXT"]) {
+    if (process.env[key]) env[key] = process.env[key]!
+  }
+  const result = spawnSync(process.execPath, ["--no-install", ...(options.preload ? ["--preload", options.preload] : []), options.cli ?? CLI, ...args], { cwd: options.cwd, env, encoding: "utf8", timeout: 120_000 })
+  if (result.error) throw result.error
   return { code: result.status, stdout: result.stdout, stderr: result.stderr }
 }
 
@@ -94,7 +110,7 @@ describe("cli", () => {
       expect(text).not.toContain(SECRET)
       expect(text).not.toContain("secret-project")
     }
-    for (const leak of [SECRET, SECRET_PATH, "secret-project", "session-1", "thread-1", "msg_1", home]) expect(first.stdout).not.toContain(leak)
+    for (const leak of [SECRET, SECRET_PATH, "secret-project", "session-1", "thread-1", "msg_1", home, JSON.stringify(home).slice(1, -1)]) expect(first.stdout).not.toContain(leak)
   }, 120_000)
 
   test("--output, --dry-run and a missing FFmpeg", () => {
@@ -113,10 +129,7 @@ describe("cli", () => {
   test("a failing encoder keeps the poster and text and explains why", () => {
     const home = fakeHome()
     const cwd = tempDir("ai-wrap-cwd-")
-    const fake = join(home, "fake-ffmpeg")
-    writeFileSync(fake, '#!/bin/sh\nfor a in "$@"; do [ "$a" = "-encoders" ] && echo " V..... libx264" && exit 0; done\necho "fake encoder broke" >&2\nexit 1\n')
-    chmodSync(fake, 0o755)
-    const result = run(["--ffmpeg", fake], { cwd, home })
+    const result = run(["--ffmpeg", process.execPath], { cwd, home, preload: join(import.meta.dir, "fixtures", "failing-encoder.ts") })
     expect(result.code).toBe(3)
     expect(result.stderr).toContain("fake encoder broke")
     expect(readdirSync(cwd).sort()).toEqual([`ai-wrap-${thisYear}.png`, `ai-wrap-${thisYear}.txt`])
@@ -127,11 +140,11 @@ describe("cli", () => {
     const cwd = tempDir("ai-wrap-cwd-")
     const outside = tempDir("ai-wrap-outside-")
     writeJSONL(join(outside, "elsewhere.jsonl"), [claudeAssistant({ session: "x", id: "outside", at: at("01-05"), input: 777_777, output: 1 })])
-    symlinkSync(join(outside, "elsewhere.jsonl"), join(home, ".claude", "projects", "-Users-someone-secret-project", "linked.jsonl"))
+    symlinkSync(outside, join(home, ".claude", "projects", "linked-outside"), "junction")
     const extra = join(home, "accounts", "work")
     writeJSONL(join(extra, "projects", "p", "s.jsonl"), [claudeAssistant({ session: "work", id: "msg_work", at: at("01-04"), input: 1, output: 1, cacheRead: 0 })])
     mkdirSync(join(home, "linked-root-parent"))
-    symlinkSync(extra, join(home, "linked-root-parent", "work-link"))
+    symlinkSync(extra, join(home, "linked-root-parent", "work-link"), "junction")
 
     const result = run(["--json", "--dry-run", "--no-codex", "--claude-root", extra, "--claude-root", join(extra, "projects"), "--claude-root", join(home, "linked-root-parent", "work-link")], { cwd, home })
     expect(result.code).toBe(0)
@@ -140,11 +153,12 @@ describe("cli", () => {
     expect(summary.providers[0].roots).toBe(2)
     expect(summary.input).toBe(10_000 + 1)
     expect(result.stderr).toContain("--claude-root")
+    expect(result.stderr).toContain("nested links")
 
     // A symlinked projects folder inside a default root is not followed.
     const linkedHome = tempDir("ai-wrap-home-")
     mkdirSync(join(linkedHome, ".claude"))
-    symlinkSync(join(home, ".claude", "projects"), join(linkedHome, ".claude", "projects"))
+    symlinkSync(join(home, ".claude", "projects"), join(linkedHome, ".claude", "projects"), "junction")
     const linked = run(["--json", "--dry-run", "--no-codex"], { cwd, home: linkedHome })
     expect(linked.code).toBe(1)
     expect(linked.stderr).toContain("no projects folder")
@@ -155,13 +169,49 @@ describe("cli", () => {
 
   test("CLAUDE_CONFIG_DIR and CODEX_HOME are used as default roots", () => {
     const home = tempDir("ai-wrap-home-")
-    const claudeDir = join(home, "custom-claude")
+    const claudeDir = join(home, "custom, claude 日本語")
     const codexDir = join(home, "custom-codex")
     writeJSONL(join(claudeDir, "projects", "p", "s.jsonl"), [claudeAssistant({ session: "s", id: "m", at: at("02-01"), input: 4, output: 1, cacheRead: 0 })])
     writeJSONL(join(codexDir, "archived_sessions", "rollout-y.jsonl"), [codexMeta({ id: "y", at: at("02-02") }), codexTokenCount(at("02-02", "10:00:01"), [6, 0, 1], [6, 0, 1])])
-    const result = run(["--json", "--dry-run"], { cwd: home, home, env: { CLAUDE_CONFIG_DIR: claudeDir, CODEX_HOME: codexDir } })
+    const result = run(["--json", "--dry-run"], { cwd: home, home, env: { CLAUDE_CONFIG_DIR: claudeDir, CODEX_HOME: `~${sep}custom-codex` } })
     expect(result.code).toBe(0)
     expect(JSON.parse(result.stdout).input).toBe(10)
+    expect(result.stderr).toContain(`~${sep}custom, claude 日本語`)
+    const explicit = run(["--json", "--dry-run", "--no-default-roots", "--claude-root", `~${sep}custom, claude 日本語`], { cwd: home, home })
+    expect(JSON.parse(explicit.stdout).input).toBe(4)
+    const alternative = join(home, "alternative")
+    writeJSONL(join(alternative, "projects", "p", "s.jsonl"), [claudeAssistant({ session: "s2", id: "m2", at: at("02-01"), input: 8, output: 1 })])
+    const legacy = run(["--json", "--dry-run"], { cwd: home, home, env: { CLAUDE_CONFIG_DIR: `${join(home, "missing")},${alternative}`, CODEX_HOME: codexDir } })
+    expect(JSON.parse(legacy.stdout).input).toBe(14)
+  })
+
+  test("tilde output is expanded even when the shell does not expand it", () => {
+    const home = tempDir()
+    const cwd = tempDir()
+    const result = run(["--demo", "--poster-only", "-o", `~${sep}output 日本語`], { cwd, home })
+    expect(result.code).toBe(0)
+    expect(readdirSync(join(home, "output 日本語"))).toEqual(["ai-wrap-sample-2026.png"])
+    expect(readdirSync(cwd)).toEqual([])
+  })
+
+  test("help, version and a synthetic dry run work with no renderer installed", () => {
+    const home = fakeHome()
+    const cwd = tempDir()
+    const isolated = tempDir()
+    cpSync(join(import.meta.dir, "..", "src"), join(isolated, "src"), { recursive: true })
+    cpSync(join(import.meta.dir, "..", "package.json"), join(isolated, "package.json"))
+    const cli = join(isolated, "src", "cli.ts")
+    const options = { cwd, home, cli }
+    expect(run(["--help"], options).code).toBe(0)
+    expect(run(["--version"], options).stdout.trim()).toBe("0.1.0")
+    const dry = run(["--dry-run", "--json"], options)
+    expect(dry.code).toBe(0)
+    expect(JSON.parse(dry.stdout).totalTokens).toBe(15_500)
+    const render = run(["--demo", "--poster-only"], options)
+    expect(render.code).toBe(1)
+    expect(render.stderr).toContain("Could not load the renderer")
+    expect(render.stderr).toContain("--include=optional")
+    expect(readdirSync(cwd)).toEqual([])
   })
 
   test("--demo renders the made-up sample", () => {

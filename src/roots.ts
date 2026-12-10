@@ -1,5 +1,5 @@
 import { lstat, readdir, realpath, stat } from "node:fs/promises"
-import { basename, join } from "node:path"
+import { basename, isAbsolute, join, relative, sep } from "node:path"
 
 export type Provider = "claude" | "codex"
 
@@ -32,33 +32,44 @@ export interface DiscoveryOptions {
 
 export function expandHome(path: string, home: string): string {
   if (path === "~") return home
-  if (path.startsWith("~/")) return join(home, path.slice(2))
+  if (path.startsWith("~/") || (sep === "\\" && path.startsWith("~\\"))) return join(home, path.slice(2))
   return path
 }
 
-function envPaths(value: string | undefined, home: string): string[] {
+export function tildify(path: string, home: string): string {
+  if (!isAbsolute(path)) return path
+  const relativePath = relative(home, path)
+  if (!relativePath) return "~"
+  if (isAbsolute(relativePath) || relativePath === ".." || relativePath.startsWith(`..${sep}`)) return path
+  return `~${sep}${relativePath}`
+}
+
+async function envPaths(value: string | undefined, home: string): Promise<string[]> {
   if (!value) return []
   // Claude Code and Codex take a single directory; ccusage also accepts comma-separated lists.
+  // Prefer a literal path (even an inaccessible one) before falling back to a list.
+  const literal = expandHome(value, home)
+  if (value.includes(",")) {
+    try {
+      await stat(literal)
+      return [literal]
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (code !== "ENOENT" && code !== "ENOTDIR") return [literal]
+    }
+  }
   return value.split(",").map((part) => part.trim()).filter(Boolean).map((part) => expandHome(part, home))
 }
 
-export function defaultCandidates(home: string, env: Record<string, string | undefined>): RootCandidate[] {
+async function defaultCandidates(home: string, env: Record<string, string | undefined>, providers: Provider[]): Promise<RootCandidate[]> {
   const xdg = env.XDG_CONFIG_HOME ? expandHome(env.XDG_CONFIG_HOME, home) : join(home, ".config")
   return [
-    ...envPaths(env.CLAUDE_CONFIG_DIR, home).map((path) => ({ provider: "claude" as const, path, origin: "CLAUDE_CONFIG_DIR", explicit: false })),
+    ...(await envPaths(providers.includes("claude") ? env.CLAUDE_CONFIG_DIR : undefined, home)).map((path) => ({ provider: "claude" as const, path, origin: "CLAUDE_CONFIG_DIR", explicit: false })),
     { provider: "claude", path: join(home, ".claude"), origin: "default", explicit: false },
     { provider: "claude", path: join(xdg, "claude"), origin: "default", explicit: false },
-    ...envPaths(env.CODEX_HOME, home).map((path) => ({ provider: "codex" as const, path, origin: "CODEX_HOME", explicit: false })),
+    ...(await envPaths(providers.includes("codex") ? env.CODEX_HOME : undefined, home)).map((path) => ({ provider: "codex" as const, path, origin: "CODEX_HOME", explicit: false })),
     { provider: "codex", path: join(home, ".codex"), origin: "default", explicit: false },
   ]
-}
-
-async function isDir(path: string): Promise<boolean> {
-  try {
-    return (await stat(path)).isDirectory()
-  } catch {
-    return false
-  }
 }
 
 /** A real directory, not a symlink: folders below a selected root are never followed through links. */
@@ -85,7 +96,7 @@ async function logDirsFor(provider: Provider, dir: string, explicit: boolean): P
 
 export async function discoverRoots(options: DiscoveryOptions): Promise<{ roots: ResolvedRoot[]; problems: RootProblem[] }> {
   const candidates: RootCandidate[] = []
-  if (options.useDefaults) candidates.push(...defaultCandidates(options.home, options.env))
+  if (options.useDefaults) candidates.push(...await defaultCandidates(options.home, options.env, options.providers))
   for (const path of options.claudeRoots) candidates.push({ provider: "claude", path: expandHome(path, options.home), origin: "--claude-root", explicit: true })
   for (const path of options.codexRoots) candidates.push({ provider: "codex", path: expandHome(path, options.home), origin: "--codex-root", explicit: true })
 
@@ -97,12 +108,13 @@ export async function discoverRoots(options: DiscoveryOptions): Promise<{ roots:
     let real: string
     try {
       real = await realpath(candidate.path)
-    } catch {
-      problems.push({ candidate, reason: "not found" })
-      continue
-    }
-    if (!(await isDir(real))) {
-      problems.push({ candidate, reason: "not a directory" })
+      if (!(await stat(real)).isDirectory()) {
+        problems.push({ candidate, reason: "not a directory" })
+        continue
+      }
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      problems.push({ candidate, reason: code === "ENOENT" ? "not found" : code === "ENOTDIR" ? "not a directory" : `cannot access directory (${code ?? "unknown error"})` })
       continue
     }
     const logDirs = await logDirsFor(candidate.provider, real, candidate.explicit)
@@ -127,7 +139,13 @@ export interface LogFile {
   provider: Provider
   path: string
   size: number
-  identity: string
+  identity: string | null
+}
+
+/** Zero or unavailable IDs cannot establish that two paths refer to the same file. */
+export function fileIdentity(info: { dev?: bigint; ino?: bigint }): string | null {
+  return typeof info.dev === "bigint" && info.dev > 0n && typeof info.ino === "bigint" && info.ino > 0n
+    ? `${info.dev}:${info.ino}` : null
 }
 
 const CLAUDE_FILE = /\.jsonl$/
@@ -155,12 +173,14 @@ export async function listLogFiles(root: ResolvedRoot, maxDepth = 5): Promise<{ 
         if (depth < maxDepth) await walk(path, depth + 1)
       } else if (entry.isFile() && pattern.test(entry.name)) {
         try {
-          const info = await lstat(path)
-          files.push({ provider: root.provider, path, size: info.size, identity: `${info.dev}:${info.ino}` })
+          const info = await lstat(path, { bigint: true })
+          if (info.isFile()) {
+            files.push({ provider: root.provider, path, size: Number(info.size), identity: fileIdentity(info) })
+          } else skipped++
         } catch {
           skipped++
         }
-      } else if (entry.isSymbolicLink() && pattern.test(entry.name)) {
+      } else if (entry.isSymbolicLink()) {
         skipped++
       }
     }
@@ -177,8 +197,9 @@ export function dedupeFiles(files: LogFile[]): { files: LogFile[]; duplicates: n
   const seen = new Set<string>()
   const unique: LogFile[] = []
   for (const file of files) {
-    if (seen.has(file.identity)) continue
-    seen.add(file.identity)
+    const key = file.identity === null ? `path:${file.path}` : `id:${file.identity}`
+    if (seen.has(key)) continue
+    seen.add(key)
     unique.push(file)
   }
   return { files: unique, duplicates: files.length - unique.length }
