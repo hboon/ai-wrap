@@ -10,55 +10,66 @@ It writes three files into the folder you run it from:
 
 It never replaces a file. If `ai-wrap-2026.mp4` is already there, the next run writes `ai-wrap-2026-2.*`.
 
-Nothing leaves your machine. ai-wrap makes no network requests, and the files it writes hold aggregate numbers and dates (no prompts, code, paths, project names or account IDs).
+ai-wrap makes no network requests. Its output files hold aggregate numbers and dates (no prompts, code, paths, project names or account IDs). npm or Bun may contact the registry to resolve and download the package and its dependencies.
 
 ## Run it
 
-ai-wrap is not on npm yet. Until it is, build a package from a checkout and run that:
+Once published on npm, run ai-wrap in the folder where you want the output files:
 
 ```bash
-git clone <this repository> ai-wrap && cd ai-wrap
-pnpm i
-npm pack                                  # builds dist/ and writes ai-wrap-0.1.0.tgz
-cd ~/Movies                               # files go to the folder you run it from
-ai_wrap_tarball="$HOME/path/to/ai-wrap/ai-wrap-0.1.0.tgz"
-npx --yes --package "$ai_wrap_tarball" ai-wrap
+npx ai-wrap
 ```
 
-From a checkout you can also run the source directly with `bun src/cli.ts` or the built file with `node dist/cli.js`.
+Use `bunx ai-wrap` if you prefer Bun. To try it without reading your logs, run `npx ai-wrap --demo --poster-only`.
 
-You can also run the tarball with `bunx --package "$ai_wrap_tarball" ai-wrap`. After publication, use `npx ai-wrap` or `bunx ai-wrap`.
+You need:
+
+- Node 20 or newer. Reading compressed Codex logs (`.jsonl.zst`) requires Node 22.15 or newer. On older Node those files are skipped and the summary says how many.
+- For MP4 output, FFmpeg with the libx264 encoder on your `PATH` (`brew install ffmpeg` on macOS), or pass `--ffmpeg <path>`. If you request video and FFmpeg is missing, ai-wrap writes the poster and share text and exits with code 3.
+
+The packaged CLI has been tested on macOS (Apple silicon). The renderer, [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas), ships prebuilt binaries for macOS, Linux and Windows. ai-wrap and its runtime dependencies use no install scripts.
+
+### Run offline
 
 ai-wrap reads logs and renders offline once its dependencies are installed. For offline use with `npx`, first run the same package from the same npm cache while online:
 
 ```bash
-npx --yes --include=optional --package "$ai_wrap_tarball" ai-wrap --version
-npx --offline --yes --include=optional --package "$ai_wrap_tarball" ai-wrap
+npx --yes --include=optional ai-wrap@0.1.0 --version
+npx --offline --yes --include=optional ai-wrap@0.1.0
 ```
 
-The native canvas binary for your platform is an npm optional dependency, so both commands enable optional dependencies explicitly. An npm cache that contains the tarball or the canvas JavaScript package alone can still be missing that binary. If a cached run reports “Cannot find native binding,” add `--cache <directory>` before `ai-wrap` in both commands, using a new cache directory.
+The native canvas binary for your platform is an npm optional dependency, so both commands enable optional dependencies. An npm cache that contains the tarball or the canvas JavaScript package alone can still be missing that binary. If a cached run reports `Cannot find native binding`, add `--cache <directory>` before `ai-wrap@0.1.0` in both commands, using a new cache directory.
 
-You need:
+### Run from a checkout or an unpublished package
 
-- Node 20 or newer. Codex stores older sessions as `.jsonl.zst`, and Node only reads those from 22.15. On older Node those files are skipped and the summary says how many.
-- For MP4 output, FFmpeg with the libx264 encoder on your `PATH` (`brew install ffmpeg` on macOS), or pass `--ffmpeg <path>`. If you request video and FFmpeg is missing, ai-wrap writes the poster and share text and exits with code 3.
+In a local checkout:
 
-The packaged CLI has been tested on macOS (Apple silicon). The renderer, [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas), ships prebuilt binaries for macOS, Linux and Windows and uses no install scripts.
+```bash
+pnpm i
+npm pack                                  # builds dist/ and writes ai-wrap-0.1.0.tgz
+ai_wrap_tarball="$PWD/ai-wrap-0.1.0.tgz"
+cd ~/Movies
+npx --yes --include=optional --package "$ai_wrap_tarball" ai-wrap
+```
+
+Use `bunx --package "$ai_wrap_tarball" ai-wrap` to run the same tarball with Bun. To use the tarball offline, substitute `--package "$ai_wrap_tarball" ai-wrap` for `ai-wrap@0.1.0` in both offline setup commands above.
+
+From the checkout you can also run `bun src/cli.ts`, or run `bun run build` followed by `node dist/cli.js`. ai-wrap is a CLI, not a library API.
 
 ## Examples
 
 ```bash
-ai-wrap                          # this year so far, default log folders
-ai-wrap --dry-run                # print the numbers, write nothing
-ai-wrap --year 2025 -o ~/Movies  # a past year, into another folder
-ai-wrap --tz Europe/Berlin       # bucket dates and hours in another time zone
-ai-wrap --json --dry-run         # the summary as JSON on stdout
-ai-wrap --no-pricing             # hide the API-rate estimate
-ai-wrap --demo                   # the built-in sample (made-up numbers)
-ai-wrap --demo --poster-only     # just the sample PNG, no FFmpeg needed
+npx ai-wrap                          # this year so far, default log folders
+npx ai-wrap --dry-run                # print the numbers, write nothing
+npx ai-wrap --year 2025 -o ~/Movies  # a past year, into another folder
+npx ai-wrap --tz Europe/Berlin       # bucket dates and hours in another time zone
+npx ai-wrap --json --dry-run         # the summary as JSON on stdout
+npx ai-wrap --no-pricing             # hide the API-rate estimate
+npx ai-wrap --demo                   # the built-in sample (made-up numbers)
+npx ai-wrap --demo --poster-only     # just the sample PNG, no FFmpeg needed
 ```
 
-Run `ai-wrap --help` for every option.
+Run `npx ai-wrap --help` for every option.
 
 ## Which logs it reads
 
@@ -70,7 +81,7 @@ By default ai-wrap looks in:
 If you use several Claude Code or Codex accounts with separate config folders, add each one:
 
 ```bash
-ai-wrap --claude-root ~/.claude-work --claude-root ~/.claude-personal --codex-root ~/codex-backup
+npx ai-wrap --claude-root ~/.claude-work --claude-root ~/.claude-personal --codex-root ~/codex-backup
 ```
 
 Each `--claude-root` can be a config folder or its `projects/` folder. Each `--codex-root` can be a Codex home or a sessions folder. Add `--no-default-roots` to read only the folders you list. ai-wrap does not guess which account a log belongs to; a folder is just a folder.
@@ -127,7 +138,7 @@ The video uses two bundled fonts, so it looks the same on every machine and noth
 - Encode Sans Condensed Black, SIL Open Font License 1.1 (`fonts/EncodeSansCondensed-OFL.txt`)
 - DejaVu Sans Mono, Bitstream Vera license with public domain changes (`fonts/DejaVu-LICENSE.txt`)
 
-ai-wrap itself is MIT licensed.
+ai-wrap itself is [MIT licensed](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for the bundled fonts and separately installed runtime dependencies.
 
 ## Development
 

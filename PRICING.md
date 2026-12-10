@@ -35,9 +35,7 @@ charges, savings, credits and non-token fees.
   and [Fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode)
   describe the usage fields and rate multipliers.
 
-For research, the committed AgentControl model pricing and Claude adapter at
-`f78075b81e051b600fdbcf499af45b2d1dab2613` guided the first pass. The pinned
-[MIT-licensed ccusage source](https://github.com/ccusage/ccusage/tree/997ad7f90189867d9f218aa0e7401586e3b9fde8)
+The pinned [MIT-licensed ccusage source](https://github.com/ccusage/ccusage/tree/997ad7f90189867d9f218aa0e7401586e3b9fde8)
 helped verify how older Codex logs carry model context. The embedded table
 contains selected factual provider rates and their exact IDs. No third-party
 code, datasets, or heuristics are bundled. Runtime never fetches rates.

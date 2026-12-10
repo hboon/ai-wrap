@@ -6,11 +6,16 @@
   "bin": {
     "ai-wrap": "dist/cli.js"
   },
+  "exports": {},
   "files": [
-    "dist",
+    "dist/**/*.js",
     "assets/linkbunny-logo.png",
-    "fonts",
+    "fonts/DejaVuSansMono.ttf",
+    "fonts/DejaVu-LICENSE.txt",
+    "fonts/EncodeSansCondensed-Black.ttf",
+    "fonts/EncodeSansCondensed-OFL.txt",
     "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
     "README.md",
     "PRICING.md"
   ],
@@ -32,7 +37,17 @@
     "cli",
     "video"
   ],
+  "author": "Hwee-Boon Yar",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hboon/ai-wrap.git"
+  },
+  "bugs": "https://github.com/hboon/ai-wrap/issues",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "dependencies": {
     "@napi-rs/canvas": "1.2.1",
     "qrcode-generator": "2.0.4"
