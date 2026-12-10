@@ -1,6 +1,6 @@
 # ai-wrap
 
-ai-wrap reads the usage logs Claude Code and Codex already keep on your machine and turns a year of them into a 15-second portrait video: session starts, total tokens and how much of your input came from the prompt cache.
+ai-wrap reads the usage logs Claude Code and Codex already keep on your machine and turns a year of them into a 15-second portrait video: session starts, total tokens, an estimate at API rates and how much of your input came from the prompt cache.
 
 It writes three files into the folder you run it from:
 
@@ -10,7 +10,7 @@ It writes three files into the folder you run it from:
 
 It never replaces a file. If `ai-wrap-2026.mp4` is already there, the next run writes `ai-wrap-2026-2.*`.
 
-Nothing leaves your machine. ai-wrap makes no network requests, and the files it writes hold counts and dates only (no prompts, code, paths, project names or account IDs).
+Nothing leaves your machine. ai-wrap makes no network requests, and the files it writes hold aggregate numbers and dates (no prompts, code, paths, project names or account IDs).
 
 ## Run it
 
@@ -43,6 +43,7 @@ ai-wrap --dry-run                # print the numbers, write nothing
 ai-wrap --year 2025 -o ~/Movies  # a past year, into another folder
 ai-wrap --tz Europe/Berlin       # bucket dates and hours in another time zone
 ai-wrap --json --dry-run         # the summary as JSON on stdout
+ai-wrap --no-pricing             # hide the API-rate estimate
 ai-wrap --demo                   # the built-in sample (made-up numbers)
 ```
 
@@ -75,7 +76,7 @@ It only opens session logs inside those folders (`*.jsonl` for Claude Code, `rol
 
 **Busiest hour.** The local hour with the most session starts. It is left out when there are fewer than five starts or two hours tie.
 
-ai-wrap never shows money. Subscription plans, credits and invoices are not in these logs, and a token count priced at API rates is not what you paid.
+**$ at API rates.** A USD estimate for the logged tokens at the rates built into ai-wrap. It excludes invoices, subscriptions, historical charges and savings. If any records are unpriced, the amount is a subtotal and the output shows pricing coverage. See [the pricing snapshot](PRICING.md) for the rates and assumptions.
 
 ### Duplicates
 

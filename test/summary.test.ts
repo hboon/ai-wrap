@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { demoSummary } from "../src/demo.ts"
 import { compact } from "../src/format.ts"
+import { emptyPricing } from "../src/pricing.ts"
 import { receiptText } from "../src/render/receipt.ts"
 import { shareText } from "../src/share.ts"
 import { buildSummary, cachePercent } from "../src/summary.ts"
@@ -10,6 +11,7 @@ import { emptySourceStats, type ProviderResult } from "../src/usage.ts"
 function result(o: Partial<ProviderResult> & { starts?: string[] }): ProviderResult {
   return {
     tokens: { input: 0, output: 0, cacheRead: 0, cacheKnownInput: 0, reasoning: 0, ...o.tokens },
+    pricing: emptyPricing(),
     firstUsageMs: o.firstUsageMs ?? null,
     lastUsageMs: o.lastUsageMs ?? null,
     sessionStarts: (o.starts ?? []).map(Date.parse),

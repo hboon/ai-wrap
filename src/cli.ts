@@ -7,6 +7,7 @@ import { demoSummary } from "./demo.ts"
 import { compact, grouped, hourLabel } from "./format.ts"
 import { zstdSupported } from "./lines.ts"
 import { chooseBase, publish } from "./output.ts"
+import { pricingLines } from "./pricing.ts"
 import { checkFFmpeg, encodeVideo } from "./render/encode.ts"
 import { POSTER_TIME, ReceiptRenderer } from "./render/receipt.ts"
 import { discoverRoots, type Provider } from "./roots.ts"
@@ -47,6 +48,7 @@ Options:
   -n, --dry-run           Scan and print the summary; write no files
       --json              Print the summary as JSON on stdout
       --no-video          Write the poster and share text only
+      --no-pricing        Hide the USD API-rate estimate in all output
       --demo              Use made-up sample numbers instead of your logs
       --ffmpeg <path>     FFmpeg to use (default: $AI_WRAP_FFMPEG or ffmpeg on PATH)
   -q, --quiet             Only print errors
@@ -84,6 +86,7 @@ function parse(argv: string[]) {
         "dry-run": { type: "boolean", short: "n" },
         json: { type: "boolean" },
         "no-video": { type: "boolean" },
+        "no-pricing": { type: "boolean" },
         demo: { type: "boolean" },
         ffmpeg: { type: "string" },
         quiet: { type: "boolean", short: "q" },
@@ -109,6 +112,7 @@ function summaryLines(summary: Summary): string[] {
     `  Caching         ${summary.cachePercent === null ? "no cache data" : `${summary.cachePercent}%  (${compact(summary.cacheRead)} of ${compact(summary.cacheKnownInput)} input tokens were cache reads)`}`,
     `  Busiest hour    ${summary.peakHour === null ? "not shown (too few starts or a tie)" : hourLabel(summary.peakHour)}`,
   ]
+  if (summary.pricing) lines.splice(3, 0, ...pricingLines(summary.pricing).map((line) => `  ${line}`))
   if (!summary.synthetic) {
     lines.push("Coverage")
     for (const p of summary.providers) {
@@ -214,6 +218,7 @@ async function main(argv: string[]): Promise<number> {
     summary = result.summary
   }
 
+  if (values["no-pricing"]) summary.pricing = null
   say()
   for (const line of summaryLines(summary)) say(line)
   if (values.json) process.stdout.write(`${JSON.stringify(publicSummary(summary), null, 2)}\n`)

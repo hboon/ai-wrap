@@ -13,7 +13,7 @@ Node CLI (TypeScript, ESM) that reads local Claude Code and Codex usage logs and
 ## Rules
 
 - Never commit real usage output, logs, paths or account data. Renders go outside the repo (gitignored `ai-wrap-*` files only as a fallback).
-- Production code must not call AgentControl, providers or the network. Read logs read-only; extract only numeric usage, IDs for dedupe and timestamps.
+- Production code must not call AgentControl, providers or the network. Read logs read-only; extract only usage, pricing metadata, timestamps and IDs for dedupe or attribution.
 - `src/` must stay Node-compatible (no Bun APIs). Tests may use `bun:test`.
 - Keep the Usage Receipt layout faithful to `src/render/receipt.ts`; check visual changes by rendering `--demo` frames and inspecting them.
 - No runtime downloads and no install scripts. New dependencies need a license and install-script check.

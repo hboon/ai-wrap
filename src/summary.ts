@@ -1,6 +1,7 @@
 import { dateKey, localParts, proseDate, type Period } from "./time.ts"
 import { inPeriod, type ProviderResult, type SourceStats } from "./usage.ts"
 import type { Provider } from "./roots.ts"
+import { summarizePricing, type PricingSummary } from "./pricing.ts"
 
 export const SUMMARY_SCHEMA = "ai-wrap.summary/1"
 
@@ -22,6 +23,7 @@ export interface ProviderSummary {
   /** True when this source starts well after the other one, so its numbers cover a shorter window. */
   partial: boolean
   stats: SourceStats
+  pricing: PricingSummary
 }
 
 export interface Summary {
@@ -49,6 +51,7 @@ export interface Summary {
   /** Local hour with the most session starts; null with fewer than 5 starts or a tie. */
   peakHour: number | null
   notes: string[]
+  pricing: PricingSummary | null
 }
 
 /** Days a source may start after the other before it is flagged as covering a shorter window. */
@@ -114,6 +117,7 @@ export function buildSummary(inputs: ProviderInput[], period: Period, nowMs: num
       lastDate: last,
       partial: false,
       stats: result.stats,
+      pricing: summarizePricing([result.pricing]),
     })
   }
 
@@ -165,6 +169,7 @@ export function buildSummary(inputs: ProviderInput[], period: Period, nowMs: num
     activeDays: activeDates.size,
     peakHour,
     notes,
+    pricing: summarizePricing(inputs.map(({ result }) => result.pricing)),
   }
 }
 
@@ -172,8 +177,9 @@ export function buildSummary(inputs: ProviderInput[], period: Period, nowMs: num
 export function publicSummary(summary: Summary) {
   return {
     ...summary,
-    providers: summary.providers.map(({ stats, ...rest }) => ({
+    providers: summary.providers.map(({ stats, pricing, ...rest }) => ({
       ...rest,
+      ...(summary.pricing ? { pricing } : {}),
       files: stats.files,
       filesWithUsage: stats.filesWithUsage,
       skippedLines: stats.lines.corrupt + stats.lines.oversized,

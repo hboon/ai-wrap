@@ -1,14 +1,17 @@
 import { compression, jsonRecords, newLineStats, num, obj, str, timeMs, zstdSupported } from "./lines.ts"
+import { codexPrice, emptyPricing, longCacheWrite, mergePriceField, priceText, recordPrice } from "./pricing.ts"
 import type { Period } from "./time.ts"
 import { addLineStats, emptySourceStats, emptyTokens, inPeriod, type Adapter, type ProviderResult, type Tokens } from "./usage.ts"
 
-const MARKERS = ['"session_meta"', '"token_count"', '"token_usage_record"']
+const MARKERS = ['"session_meta"', '"token_count"', '"token_usage_record"', '"turn_context"', '"model_reroute"']
 
 interface Usage {
   input: number
   cached: number | undefined
   output: number
   reasoning: number
+  write: number | null | undefined
+  longWrite: number | null | undefined
 }
 
 function readUsage(value: unknown): Usage | undefined {
@@ -17,7 +20,13 @@ function readUsage(value: unknown): Usage | undefined {
   const input = num(usage.input_tokens)
   const output = num(usage.output_tokens)
   if (input === undefined || output === undefined) return undefined
-  return { input, output, cached: num(usage.cached_input_tokens), reasoning: num(usage.reasoning_output_tokens) ?? 0 }
+  const details = obj(usage.input_tokens_details)
+  const write = usage.cache_write_input_tokens ?? details?.cache_write_tokens
+  return {
+    input, output, cached: num(usage.cached_input_tokens), reasoning: num(usage.reasoning_output_tokens) ?? 0,
+    write: write == null ? undefined : num(write) ?? null,
+    longWrite: longCacheWrite(details?.cache_write_tokens_details, num(write), "ttl_30m_tokens", "ttl_12h_tokens"),
+  }
 }
 
 function sameUsage(a: Usage, b: Usage): boolean {
@@ -34,7 +43,36 @@ function minus(next: Usage, previous: Usage): Usage {
     output: next.output - previous.output,
     cached: next.cached === undefined || previous.cached === undefined ? undefined : next.cached - previous.cached,
     reasoning: next.reasoning - previous.reasoning,
+    write: next.write === null || previous.write === null ? null
+      : next.write === undefined || previous.write === undefined ? undefined
+      : next.write >= previous.write ? next.write - previous.write : null,
+    longWrite: undefined,
   }
+}
+
+type RateContext = { model?: string | null; tier?: string | null }
+type PriceInput = Omit<Usage, "cached"> & { cached: number | null | undefined } & RateContext
+
+function priceContext(fields: Record<string, unknown> | undefined): RateContext {
+  const model = priceText(fields?.model ?? fields?.model_name)
+  const tier = priceText(fields?.service_tier)
+  return {
+    model: model === "gpt-5.6" ? "gpt-5.6-sol" : model,
+    tier: tier === "priority" ? "fast" : tier === "default" ? "standard" : tier,
+  }
+}
+
+function mergePriceInput(saved: PriceInput | undefined, usage: Usage, context: RateContext) {
+  if (!saved) return
+  if (saved.input !== usage.input || saved.output !== usage.output) {
+    saved.model = null
+    return
+  }
+  saved.model = mergePriceField(saved.model, context.model)
+  saved.tier = mergePriceField(saved.tier, context.tier)
+  saved.cached = mergePriceField(saved.cached, usage.cached)
+  saved.write = mergePriceField(saved.write, usage.write)
+  saved.longWrite = mergePriceField(saved.longWrite, usage.longWrite)
 }
 
 function usageKey(usage: Usage): string {
@@ -55,14 +93,14 @@ function usageKey(usage: Usage): string {
  */
 export function codexAdapter(period: Period): Adapter {
   const tokens = emptyTokens()
-  const responses = new Set<string>()
-  const snapshots = new Set<string>()
+  const responses = new Map<string, PriceInput | undefined>()
+  const snapshots = new Map<string, PriceInput | undefined>()
   const sessions = new Map<string, number>()
   const stats = emptySourceStats()
   let firstUsageMs: number | null = null
   let lastUsageMs: number | null = null
 
-  function count(usage: Usage, ms: number) {
+  function count(usage: Usage, ms: number, context: RateContext): PriceInput | undefined {
     stats.usageRecords++
     if (!inPeriod(ms, period)) {
       stats.outsidePeriodRecords++
@@ -80,6 +118,7 @@ export function codexAdapter(period: Period): Adapter {
     tokens.reasoning += add.reasoning
     firstUsageMs = firstUsageMs === null ? ms : Math.min(firstUsageMs, ms)
     lastUsageMs = lastUsageMs === null ? ms : Math.max(lastUsageMs, ms)
+    return { ...usage, ...context }
   }
 
   async function readFile(path: string, size: number) {
@@ -101,7 +140,15 @@ export function codexAdapter(period: Period): Adapter {
         meta ??= { payload, ms: timeMs(payload.timestamp) ?? timeMs(record.timestamp) }
         continue
       }
-      lines.push({ type: record.type, payload, ordinal: num(record.ordinal), ms: timeMs(record.timestamp) })
+      const type = record.type
+      if (type === "turn_context" || (type === "event_msg" && payload.type === "model_reroute")) {
+        const context = type === "turn_context"
+          ? { ...priceContext(payload), turnID: str(payload.turn_id) }
+          : priceContext({ model: payload.to_model })
+        lines.push({ type: type === "turn_context" ? type : "model_reroute", payload: context, ordinal: num(record.ordinal), ms: timeMs(record.timestamp) })
+      } else if (type === "token_usage_record" || (type === "event_msg" && payload.type === "token_count")) {
+        lines.push({ type, payload, ordinal: num(record.ordinal), ms: timeMs(record.timestamp) })
+      }
     }
     addLineStats(stats.lines, lineStats)
     if (lineStats.readError) stats.unreadableFiles++
@@ -143,9 +190,22 @@ export function codexAdapter(period: Period): Adapter {
     let recordMode = false
     let previous: Usage | undefined
     let usageInFile = false
+    let context: RateContext = {}
+    let contextTurn: string | undefined
     for (const [index, { type, payload, ordinal, ms }] of lines.entries()) {
       if (ms === undefined) continue
       const replayed = isReplayed(ordinal)
+      if (type === "turn_context") {
+        if (!replayed) {
+          context = payload
+          contextTurn = str(payload.turnID)
+        }
+        continue
+      }
+      if (type === "model_reroute") {
+        if (!replayed) context = { ...context, ...priceContext(payload), tier: context.tier }
+        continue
+      }
 
       if (type === "token_usage_record") {
         const usage = readUsage(payload.usage)
@@ -157,12 +217,16 @@ export function codexAdapter(period: Period): Adapter {
         }
         recordMode = true
         const id = str(payload.response_id) ?? `${str(payload.thread_id)}:${str(payload.turn_id)}:${ms}`
+        const direct = priceContext(payload)
+        const turn = str(payload.turn_id)
+        const fallback = turn !== undefined && turn === contextTurn ? context : {}
+        const eventContext = { model: direct.model === undefined ? fallback.model : direct.model, tier: direct.tier === undefined ? fallback.tier : direct.tier }
         if (responses.has(id)) {
           stats.duplicateRecords++
+          mergePriceInput(responses.get(id), usage, eventContext)
           continue
         }
-        responses.add(id)
-        count(usage, ms)
+        responses.set(id, count(usage, ms, eventContext))
         continue
       }
 
@@ -181,14 +245,25 @@ export function codexAdapter(period: Period): Adapter {
       if (before && sameUsage(total, before)) continue
       const snapshot = `${ms}|${usageKey(total)}|${last ? usageKey(last) : ""}`
       const seen = snapshots.has(snapshot)
-      snapshots.add(snapshot)
+      if (!seen) snapshots.set(snapshot, undefined)
       if (recordMode || coveredSnapshots.has(index)) continue
-      if (seen) {
-        stats.duplicateRecords++
-        continue
-      }
+      if (seen) stats.duplicateRecords++
       const delta = before && !decreased(total, before) ? minus(total, before) : last
-      if (delta) count(delta, ms)
+      if (!delta) continue
+      // A cumulative gap can span multiple responses or models. Price only a delta that agrees
+      // with the reported last response. Keep the original delta for the plain token totals.
+      const direct = priceContext(payload)
+      const details = priceContext(info)
+      const model = direct.model !== undefined ? direct.model : details.model !== undefined ? details.model : context.model
+      const tier = direct.tier !== undefined ? direct.tier : details.tier !== undefined ? details.tier : context.tier
+      const consistent = last && sameUsage(delta, last) && (delta.write === undefined || last.write === undefined || delta.write === last.write)
+      const pricedDelta = consistent ? { ...delta, write: delta.write === undefined ? last.write : delta.write, longWrite: last.longWrite } : delta
+      const eventContext = consistent ? { model, tier } : {}
+      if (seen) {
+        if (consistent) mergePriceInput(snapshots.get(snapshot), pricedDelta, eventContext)
+      } else {
+        snapshots.set(snapshot, count(pricedDelta, ms, eventContext))
+      }
     }
     if (usageInFile) stats.filesWithUsage++
   }
@@ -196,7 +271,15 @@ export function codexAdapter(period: Period): Adapter {
   return {
     readFile,
     summarize() {
-      return { tokens, firstUsageMs, lastUsageMs, sessionStarts: [...sessions.values()], stats }
+      const pricing = emptyPricing()
+      for (const records of [responses, snapshots]) {
+        for (const event of records.values()) {
+          if (!event) continue
+          const { input, output, cached, model, tier, write, longWrite } = event
+          recordPrice(pricing, input + output, codexPrice(model, input, output, cached, tier, write, longWrite))
+        }
+      }
+      return { tokens, pricing, firstUsageMs, lastUsageMs, sessionStarts: [...sessions.values()], stats }
     },
   }
 }

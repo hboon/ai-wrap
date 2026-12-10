@@ -1,5 +1,6 @@
 import { newLineStats, type LineStats } from "./lines.ts"
 import type { Period } from "./time.ts"
+import type { PricingTotals } from "./pricing.ts"
 
 export interface Tokens {
   /** All input tokens, including cache reads and writes. */
@@ -64,6 +65,7 @@ export function addLineStats(into: LineStats, add: LineStats) {
 /** Usage within the period, plus every top-level session start seen so far (filtered later). */
 export interface ProviderResult {
   tokens: Tokens
+  pricing: PricingTotals
   /** Instants of usage records inside the period, for first/last observed dates. */
   firstUsageMs: number | null
   lastUsageMs: number | null

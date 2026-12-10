@@ -10,7 +10,8 @@
     "dist",
     "fonts",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "PRICING.md"
   ],
   "engines": {
     "node": ">=20"

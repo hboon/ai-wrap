@@ -1,6 +1,7 @@
 import { createCanvas, GlobalFonts, type Canvas, type SKRSContext2D } from "@napi-rs/canvas"
 import { fileURLToPath } from "node:url"
 import { compact, grouped, hourLabel } from "../format.ts"
+import { usd } from "../pricing.ts"
 import type { Summary } from "../summary.ts"
 import { shortDate } from "../time.ts"
 
@@ -70,6 +71,12 @@ interface LabelOptions {
   tracking?: number
   align?: number
   opacity?: number
+}
+
+interface Counter {
+  title: string
+  value: (progress: number) => string
+  lines: string[]
 }
 
 class Art {
@@ -166,11 +173,28 @@ export class ReceiptRenderer {
   private readonly art: Art
   private readonly background: Canvas
   private readonly text: ReceiptText
-  private counterSize = 0
+  private readonly metrics: Counter[]
+  private counterLayout?: { size: number; widths: number[] }
 
   constructor(private readonly summary: Summary) {
     registerFonts()
     this.text = receiptText(summary)
+    this.metrics = [
+      { title: "SESSION STARTS", value: (p) => grouped(Math.round(summary.sessions * p)), lines: this.text.sessionLines },
+      { title: "TOTAL TOKENS", value: (p) => compact(Math.round(summary.totalTokens * p)), lines: this.text.tokenLines },
+    ]
+    const pricing = summary.pricing
+    if (pricing) {
+      const lines = []
+      if (pricing.amountUSD === null) lines.push("ESTIMATE UNAVAILABLE")
+      else if (pricing.unpricedRecords > 0) lines.push("PRICED SUBTOTAL")
+      if (summary.totalTokens > 0) {
+        const share = pricing.pricedTokens / summary.totalTokens * 100
+        const percent = share === 100 ? "100%" : share > 99 ? ">99%" : share > 0 && share < 1 ? "<1%" : `${Math.round(share)}%`
+        lines.push(`${percent} OF TOKENS PRICED`)
+      }
+      this.metrics.push({ title: "$ at API rates", value: (p) => usd(pricing.amountUSD, p), lines })
+    }
     this.canvas = createCanvas(WIDTH, HEIGHT)
     const ctx = this.canvas.getContext("2d")
     ctx.scale(WIDTH / LOGICAL_W, HEIGHT / LOGICAL_H)
@@ -181,24 +205,25 @@ export class ReceiptRenderer {
     this.paintBackground(new Art(bg, LOGICAL_W, LOGICAL_H))
   }
 
-  private sessionText(p: number) {
-    return grouped(Math.round(this.summary.sessions * p))
-  }
-
-  private tokenText(p: number) {
-    return compact(Math.round(this.summary.totalTokens * p))
-  }
-
-  // One size for both counters, fitted against every counter frame so the pair never reflows or overflows.
-  private fitCounter(column: number, maximum: number): number {
-    if (this.counterSize) return this.counterSize
-    let widest = 0
-    for (let step = 0; step <= 240; step++) {
-      const p = step / 240
-      widest = Math.max(widest, this.art.width(this.sessionText(p), 100, display, -2), this.art.width(this.tokenText(p), 100, display, -2))
+  // Fit all values at one size, including the widest intermediate video frame.
+  private fitCounters(available: number, titleSize: number) {
+    if (this.counterLayout) return this.counterLayout
+    const progress = [0, 1]
+    for (let frame = Math.ceil(counterStart * FPS); frame < (counterStart + counterLength) * FPS; frame++) {
+      progress.push(counterProgress(frame / FPS))
     }
-    this.counterSize = Math.min(maximum, Math.floor((column / widest) * 100))
-    return this.counterSize
+    const values = this.metrics.map((metric) => [...new Set(progress.map(metric.value))])
+    const minWidths = this.metrics.map(({ title }) => this.art.width(title, titleSize, mono, 1) + 8)
+    for (let size = 126; size > 0; size--) {
+      let widths = values.map((frames, i) => Math.max(minWidths[i], 8 + Math.max(...frames.map((value) => this.art.width(value, size, display, -2)))))
+      if (widths.length === 2) widths = widths.map(() => Math.max(...widths))
+      const spare = available - widths.reduce((sum, width) => sum + width, 0)
+      if (spare >= 0) {
+        this.counterLayout = { size, widths: widths.map((width) => width + spare / widths.length) }
+        return this.counterLayout
+      }
+    }
+    throw new Error("Could not fit the receipt counters")
   }
 
   private paintBackground(a: Art) {
@@ -233,22 +258,32 @@ export class ReceiptRenderer {
 
   private counters(x: number, y: number, width: number, p: number) {
     const a = this.art
-    const gap = 48
-    const column = (width - gap) / 2
-    // 126 is the size the reference design fitted for its sample; the narrower open font would otherwise grow past it.
-    const size = this.fitCounter(column, 126)
-    const columns: [string, string, string[]][] = [
-      ["SESSION STARTS", this.sessionText(p), this.text.sessionLines],
-      ["TOTAL TOKENS", this.tokenText(p), this.text.tokenLines],
-    ]
-    columns.forEach(([title, value, lines], i) => {
-      const left = x + i * (column + gap)
-      a.label(title, left + 2, y, 23, ink, { tracking: 2 })
-      const box = a.label(value, left - 3, y + 28, size, ink, { face: display, tracking: -2 })
+    const priced = this.metrics.length === 3
+    const gap = priced ? 22 : 48
+    const titleSize = priced ? 19 : 23
+    const { size, widths } = this.fitCounters(width - gap * (this.metrics.length - 1), titleSize)
+    let left = x
+    this.metrics.forEach(({ title, value, lines }, i) => {
+      const column = widths[i]
+      a.label(title, left + 2, y, titleSize, ink, { tracking: priced ? 1 : 2 })
+      const box = a.label(value(p), left + 2, y + 28, size, ink, { face: display, tracking: -2 })
       const subTop = y + 28 + box.height * 0.92
       a.line(left + 2, subTop, left + column, subTop, ink, { opacity: 0.5 })
-      lines.forEach((line, row) => a.label(line, left + 2, subTop + 14 + row * 34, 23, ink, { opacity: ease(p * 3 - 2) }))
+      lines.forEach((line, row) => {
+        const preferred = priced ? 19 : 23
+        const fitted = Math.min(preferred, Math.floor(preferred * (column - 4) / a.width(line, preferred)))
+        a.label(line, left + 2, subTop + 14 + row * (priced ? 26 : 34), fitted, ink, { opacity: ease(p * 3 - 2) })
+      })
+      left += column + gap
     })
+    const pricing = this.summary.pricing
+    if (pricing) {
+      const date = `${shortDate(pricing.asOf)}, ${pricing.asOf.slice(0, 4)}`
+      const tier = pricing.assumedStandardTierRecords > 0
+      const cache = pricing.assumedFiveMinuteWriteRecords > 0 || pricing.assumedThirtyMinuteWriteRecords > 0 || pricing.unknownCodexWriteRecords > 0
+      const qualification = tier && cache ? " · TIER & CACHE ESTIMATES" : tier ? " · STANDARD TIER ASSUMED" : cache ? " · CACHE WRITE ESTIMATES" : ""
+      a.label(`USD ESTIMATE · ${date}${qualification}`, x + 2, y + 251, 19, ink, { opacity: ease(p * 3 - 2) })
+    }
   }
 
   private paperEdge(x: number, width: number, top: number, bottom: number) {
