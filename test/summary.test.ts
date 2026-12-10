@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { demoSummary } from "../src/demo.ts"
 import { compact } from "../src/format.ts"
 import { emptyPricing } from "../src/pricing.ts"
-import { receiptText } from "../src/render/receipt.ts"
+import { FPS, ReceiptRenderer, receiptText } from "../src/render/receipt.ts"
 import { shareText } from "../src/share.ts"
 import { buildSummary, cachePercent } from "../src/summary.ts"
 import { localMidnight, yearPeriod } from "../src/time.ts"
@@ -63,7 +63,7 @@ describe("summary", () => {
     const text = receiptText(summary)
     expect(text.footerLeft).toBe("*CLAUDE CODE LOGS FROM NOV 5")
     expect(text.sessionLines[0]).toBe("1 CLAUDE CODE*")
-    expect(text.dateRange).toBe("JAN 2 – DEC 9, 2026")
+    expect(text.dateRange).toBe("JAN2–DEC9")
     expect(shareText(summary)).toContain("Claude Code logs on my machine only go back to Nov 5.")
     expect(summary.notes.join(" ")).toContain("30 days")
   })
@@ -89,7 +89,7 @@ describe("demo sample", () => {
   test("reproduces the accepted design's text", () => {
     const text = receiptText(demoSummary())
     expect(text).toMatchObject({
-      dateRange: "JAN 1 – DEC 8, 2026",
+      dateRange: "JAN1–DEC8",
       footerLeft: "JAN 1 – DEC 8, 2026",
       footerRight: "YEAR TO DATE",
       intro: "CLAUDE CODE + CODEX",
@@ -99,5 +99,51 @@ describe("demo sample", () => {
       cacheDetail: "78M OF 100M INPUT TOKENS WERE CACHE READS",
       peak: "22:00",
     })
+  })
+
+  test("keeps the receipt year separate for a single day or missing dates", () => {
+    const sample = demoSummary()
+    expect(receiptText({ ...sample, firstDate: sample.lastDate })).toMatchObject({
+      year: "2026", dateRange: "DEC8", footerLeft: "DEC 8, 2026",
+    })
+    expect(receiptText({ ...sample, firstDate: null, lastDate: null })).toMatchObject({
+      year: "2026", dateRange: "", footerLeft: "2026",
+    })
+  })
+
+  test("fits all three counters at a shared stable size throughout a long subtotal animation", () => {
+    const sample = demoSummary()
+    const renderer = new ReceiptRenderer({
+      ...sample,
+      sessions: 42_418,
+      totalTokens: 384_100_000_000,
+      pricing: { ...sample.pricing!, amountUSD: "12345678.50" },
+    })
+    const ctx = renderer.canvas.getContext("2d")
+    const fillText = ctx.fillText.bind(ctx)
+    const counters: { x: number; right: number; font: string; tracking: string; value: string }[] = []
+    ctx.fillText = (value, x, y, maxWidth) => {
+      if (ctx.font.endsWith("AIWrapDisplay") && /^[\d$]/.test(value) && !value.endsWith("%")) {
+        counters.push({ x, right: x + ctx.measureText(value).width, font: ctx.font, tracking: ctx.letterSpacing, value })
+      }
+      fillText(value, x, y, maxWidth)
+    }
+    let firstFrame: typeof counters = []
+    for (let frame = 69; frame <= 130; frame++) {
+      counters.length = 0
+      renderer.drawFrame(frame / FPS)
+      expect(counters).toHaveLength(3)
+      if (frame === 69) {
+        firstFrame = [...counters]
+        expect(Number.parseFloat(counters[0].font)).toBeGreaterThan(50)
+      }
+      expect(counters.map(({ x, font }) => ({ x, font }))).toEqual(firstFrame.map(({ x, font }) => ({ x, font })))
+      expect(new Set(counters.map(({ font }) => font)).size).toBe(1)
+      expect(counters.every(({ tracking }) => tracking === "0px")).toBe(true)
+      expect(counters[0].right).toBeLessThan(counters[1].x)
+      expect(counters[1].right).toBeLessThan(counters[2].x)
+      expect(counters[2].right).toBeLessThan(784)
+    }
+    expect(counters.map(({ value }) => value)).toEqual(["42,418", "384B", "$12,345,679"])
   })
 })

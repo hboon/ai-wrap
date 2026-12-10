@@ -151,8 +151,9 @@ export function usd(amount: string | null, progress = 1): string {
   if (amount === null) return "—"
   const cents = BigInt(amount.replace(".", ""))
   const scale = 1_000_000n
-  const shown = (cents * BigInt(Math.round(progress * Number(scale))) + scale / 2n) / scale
-  return `$${(shown / 100n).toLocaleString("en-US")}.${String(shown % 100n).padStart(2, "0")}`
+  const centsPerDollar = 100n * scale
+  const dollars = (cents * BigInt(Math.round(progress * Number(scale))) + centsPerDollar / 2n) / centsPerDollar
+  return `$${dollars.toLocaleString("en-US")}`
 }
 
 export function pricingLines(pricing: PricingSummary): string[] {

@@ -150,13 +150,14 @@ export function receiptText(summary: Summary): ReceiptText {
   const year = String(summary.year)
   const first = summary.firstDate
   const last = summary.lastDate
-  const dateRange = !first || !last ? year : first === last ? `${shortDate(last)}, ${year}` : `${shortDate(first)} – ${shortDate(last)}, ${year}`
+  const dates = first && last ? (first === last ? [last] : [first, last]).map(shortDate) : []
+  const dateRange = dates.map((date) => date.replace(" ", "")).join("–")
   const partial = summary.providers.find((p) => p.partial && p.firstDate)
   const shown = summary.providers.filter((p) => p.firstDate !== null || p.sessions > 0)
   return {
     year,
     dateRange,
-    footerLeft: partial ? `*${partial.name.toUpperCase()} LOGS FROM ${shortDate(partial.firstDate!)}` : dateRange,
+    footerLeft: partial ? `*${partial.name.toUpperCase()} LOGS FROM ${shortDate(partial.firstDate!)}` : dates.length ? `${dates.join(" – ")}, ${year}` : year,
     footerRight: summary.yearToDate ? "YEAR TO DATE" : "FULL YEAR",
     intro: (shown.length > 0 ? shown : summary.providers).map((p) => p.name.toUpperCase()).join(" + "),
     closing: summary.yearToDate ? ["Year", "to date"] : ["Full", "year"],
@@ -206,16 +207,16 @@ export class ReceiptRenderer {
   }
 
   // Fit all values at one size, including the widest intermediate video frame.
-  private fitCounters(available: number, titleSize: number) {
+  private fitCounters(available: number, titleSize: number, titleTracking: number, valueTracking: number) {
     if (this.counterLayout) return this.counterLayout
     const progress = [0, 1]
     for (let frame = Math.ceil(counterStart * FPS); frame < (counterStart + counterLength) * FPS; frame++) {
       progress.push(counterProgress(frame / FPS))
     }
     const values = this.metrics.map((metric) => [...new Set(progress.map(metric.value))])
-    const minWidths = this.metrics.map(({ title }) => this.art.width(title, titleSize, mono, 1) + 8)
+    const minWidths = this.metrics.map(({ title }) => this.art.width(title, titleSize, mono, titleTracking) + 8)
     for (let size = 126; size > 0; size--) {
-      let widths = values.map((frames, i) => Math.max(minWidths[i], 8 + Math.max(...frames.map((value) => this.art.width(value, size, display, -2)))))
+      let widths = values.map((frames, i) => Math.max(minWidths[i], 8 + Math.max(...frames.map((value) => this.art.width(value, size, display, valueTracking)))))
       if (widths.length === 2) widths = widths.map(() => Math.max(...widths))
       const spare = available - widths.reduce((sum, width) => sum + width, 0)
       if (spare >= 0) {
@@ -259,14 +260,16 @@ export class ReceiptRenderer {
   private counters(x: number, y: number, width: number, p: number) {
     const a = this.art
     const priced = this.metrics.length === 3
-    const gap = priced ? 22 : 48
+    const gap = priced ? 14 : 48
     const titleSize = priced ? 19 : 23
-    const { size, widths } = this.fitCounters(width - gap * (this.metrics.length - 1), titleSize)
+    const titleTracking = priced ? 1 : 2
+    const valueTracking = priced ? 0 : -2
+    const { size, widths } = this.fitCounters(width - gap * (this.metrics.length - 1), titleSize, titleTracking, valueTracking)
     let left = x
     this.metrics.forEach(({ title, value, lines }, i) => {
       const column = widths[i]
-      a.label(title, left + 2, y, titleSize, ink, { tracking: priced ? 1 : 2 })
-      const box = a.label(value(p), left + 2, y + 28, size, ink, { face: display, tracking: -2 })
+      a.label(title, left + 2, y, titleSize, ink, { tracking: titleTracking })
+      const box = a.label(value(p), left + 2, y + 28, size, ink, { face: display, tracking: valueTracking })
       const subTop = y + 28 + box.height * 0.92
       a.line(left + 2, subTop, left + column, subTop, ink, { opacity: 0.5 })
       lines.forEach((line, row) => {

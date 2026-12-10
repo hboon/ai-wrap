@@ -60,7 +60,15 @@ test("coverage distinguishes empty, zero, partial and unpriced values", () => {
     recordPrice(pricing, 120, quote)
   }
   expect(summarizePricing([pricing])).toMatchObject({ amountUSD: null, pricedRecords: 1, unpricedRecords: 4, unpricedTokens: 480 })
-  expect(usd("900719925474099267.01")).toBe("$900,719,925,474,099,267.01")
+})
+
+test("visible USD rounds once to whole dollars without converting the amount to a number", () => {
+  expect(usd("999.49")).toBe("$999")
+  expect(usd("999.50")).toBe("$1,000")
+  expect(usd("1.99", 0.25)).toBe("$0")
+  expect(usd("1.00", 0.5)).toBe("$1")
+  expect(usd("900719925474099267.50")).toBe("$900,719,925,474,099,268")
+  expect(usd(null)).toBe("—")
 })
 
 test("deduplicated Claude and Codex records share one dated USD subtotal", async () => {
