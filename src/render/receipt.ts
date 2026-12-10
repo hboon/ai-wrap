@@ -2,8 +2,9 @@ import { createCanvas, GlobalFonts, type Canvas, type SKRSContext2D } from "@nap
 import { fileURLToPath } from "node:url"
 import { compact, grouped, hourLabel } from "../format.ts"
 import { usd } from "../pricing.ts"
-import type { Summary } from "../summary.ts"
+import { usedProviders, type Summary } from "../summary.ts"
 import { shortDate } from "../time.ts"
+import { repositoryQR } from "./repository-qr.ts"
 
 export const WIDTH = 1080
 export const HEIGHT = 1920
@@ -152,14 +153,14 @@ export function receiptText(summary: Summary): ReceiptText {
   const last = summary.lastDate
   const dates = first && last ? (first === last ? [last] : [first, last]).map(shortDate) : []
   const dateRange = dates.map((date) => date.replace(" ", "")).join("–")
-  const partial = summary.providers.find((p) => p.partial && p.firstDate)
-  const shown = summary.providers.filter((p) => p.firstDate !== null || p.sessions > 0)
+  const shown = usedProviders(summary)
+  const partial = shown.find((p) => p.partial && p.firstDate)
   return {
     year,
     dateRange,
     footerLeft: partial ? `*${partial.name.toUpperCase()} LOGS FROM ${shortDate(partial.firstDate!)}` : dates.length ? dates.join(" – ") : year,
     footerRight: summary.yearToDate ? "YEAR TO DATE" : "FULL YEAR",
-    intro: (shown.length > 0 ? shown : summary.providers).map((p) => p.name.toUpperCase()).join(" + "),
+    intro: shown.map((p) => p.name.toUpperCase()).join(" + "),
     closing: summary.yearToDate ? ["Year", "to date"] : ["Full", "year"],
     sessionLines: shown.map((p) => `${grouped(p.sessions)} ${p.name.toUpperCase()}${p.partial ? "*" : ""}`),
     tokenLines: [`${compact(summary.input)} INPUT`, `${compact(summary.output)} OUTPUT`],
@@ -173,6 +174,7 @@ export class ReceiptRenderer {
   readonly canvas: Canvas
   private readonly art: Art
   private readonly background: Canvas
+  private readonly qr = repositoryQR()
   private readonly text: ReceiptText
   private readonly metrics: Counter[]
   private counterLayout?: { size: number; widths: number[] }
@@ -370,14 +372,16 @@ export class ReceiptRenderer {
     a.label(text.cacheDetail, left + 20, box + 244, 22, light)
 
     const peakRow = box + 312
+    const qrScale = WIDTH / LOGICAL_W
+    const peakRight = right - this.qr.width / qrScale - 24
     if (text.peak) {
       a.label("BUSIEST HOUR", left, peakRow, 26, ink, { tracking: 1 })
-      a.label(text.peak, right, peakRow, 26, ink, { align: 1 })
-      a.line(left, peakRow + 54, right, peakRow + 54, ink, { dashed: true })
+      a.label(text.peak, peakRight, peakRow, 26, ink, { align: 1 })
+      a.line(left, peakRow + 54, peakRight, peakRow + 54, ink, { dashed: true })
     }
-    for (let i = 0; i < 34; i++) {
-      if ((i * 13) % 9 < 6) a.rect(right - 150 + i * 4.4, peakRow + 78, i % 4 === 0 ? 3 : 1.2, 34, ink)
-    }
+    // Draw at native pixel size so the QR modules stay crisp.
+    ctx.resetTransform()
+    ctx.drawImage(this.qr, Math.round(right * qrScale) - this.qr.width, Math.round(peakRow * qrScale))
     ctx.restore()
   }
 

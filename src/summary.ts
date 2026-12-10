@@ -54,6 +54,10 @@ export interface Summary {
   pricing: PricingSummary | null
 }
 
+export function usedProviders(summary: Summary): ProviderSummary[] {
+  return summary.providers.filter((p) => p.sessions > 0 || p.input > 0 || p.output > 0)
+}
+
 /** Days a source may start after the other before it is flagged as covering a shorter window. */
 export const PARTIAL_GAP_DAYS = 14
 /** Claude Code's default transcript retention is 30 days; history that starts this recently suggests cleanup. */

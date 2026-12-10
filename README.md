@@ -41,7 +41,7 @@ The native canvas binary for your platform is an npm optional dependency, so bot
 You need:
 
 - Node 20 or newer. Codex stores older sessions as `.jsonl.zst`, and Node only reads those from 22.15. On older Node those files are skipped and the summary says how many.
-- FFmpeg with the libx264 encoder on your `PATH` (`brew install ffmpeg` on macOS), or pass `--ffmpeg <path>`. Without it you still get the poster and the text, and ai-wrap exits with code 3.
+- For MP4 output, FFmpeg with the libx264 encoder on your `PATH` (`brew install ffmpeg` on macOS), or pass `--ffmpeg <path>`. If you request video and FFmpeg is missing, ai-wrap writes the poster and share text and exits with code 3.
 
 The packaged CLI has been tested on macOS (Apple silicon). The renderer, [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas), ships prebuilt binaries for macOS, Linux and Windows and uses no install scripts.
 
@@ -55,6 +55,7 @@ ai-wrap --tz Europe/Berlin       # bucket dates and hours in another time zone
 ai-wrap --json --dry-run         # the summary as JSON on stdout
 ai-wrap --no-pricing             # hide the API-rate estimate
 ai-wrap --demo                   # the built-in sample (made-up numbers)
+ai-wrap --demo --poster-only     # just the sample PNG, no FFmpeg needed
 ```
 
 Run `ai-wrap --help` for every option.

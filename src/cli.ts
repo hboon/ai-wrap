@@ -48,6 +48,7 @@ Options:
   -n, --dry-run           Scan and print the summary; write no files
       --json              Print the summary as JSON on stdout
       --no-video          Write the poster and share text only
+      --poster-only       Write only the PNG poster
       --no-pricing        Hide the USD API-rate estimate in all output
       --demo              Use made-up sample numbers instead of your logs
       --ffmpeg <path>     FFmpeg to use (default: $AI_WRAP_FFMPEG or ffmpeg on PATH)
@@ -86,6 +87,7 @@ function parse(argv: string[]) {
         "dry-run": { type: "boolean", short: "n" },
         json: { type: "boolean" },
         "no-video": { type: "boolean" },
+        "poster-only": { type: "boolean" },
         "no-pricing": { type: "boolean" },
         demo: { type: "boolean" },
         ffmpeg: { type: "string" },
@@ -234,9 +236,10 @@ async function main(argv: string[]): Promise<number> {
   }
 
   await mkdir(outputDir, { recursive: true })
+  const writeVideo = !values["no-video"] && !values["poster-only"]
   const ffmpeg = values.ffmpeg ?? process.env.AI_WRAP_FFMPEG ?? "ffmpeg"
   let videoProblem: string | undefined
-  if (!values["no-video"]) {
+  if (writeVideo) {
     const check = checkFFmpeg(ffmpeg)
     if (!check.ok) videoProblem = check.reason
   }
@@ -255,11 +258,13 @@ async function main(argv: string[]): Promise<number> {
   try {
     const renderer = new ReceiptRenderer(summary)
     const staged: string[] = []
-    await writeFile(join(workDir, "txt"), shareText(summary), { flag: "wx" })
-    staged.push("txt")
+    if (!values["poster-only"]) {
+      await writeFile(join(workDir, "txt"), shareText(summary), { flag: "wx" })
+      staged.push("txt")
+    }
     await writeFile(join(workDir, "png"), renderer.png(POSTER_TIME), { flag: "wx" })
     staged.push("png")
-    if (!values["no-video"] && !videoProblem) {
+    if (writeVideo && !videoProblem) {
       const showProgress = !quiet && process.stderr.isTTY
       try {
         await encodeVideo(renderer, ffmpeg, join(workDir, "mp4"), (frame, total) => {

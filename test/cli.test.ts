@@ -179,4 +179,23 @@ describe("cli", () => {
     expect(summary.providers[0].pricing).toBeUndefined()
     expect(dry.stderr).not.toContain("API rates")
   })
+
+  test("--poster-only writes just a PNG without invoking FFmpeg", () => {
+    const home = tempDir("ai-wrap-home-")
+    const cwd = tempDir("ai-wrap-cwd-")
+    const result = run(["--demo", "--poster-only", "--ffmpeg", join(home, "no-ffmpeg")], { cwd, home })
+    expect(result.code).toBe(0)
+    expect(readdirSync(cwd)).toEqual(["ai-wrap-sample-2026.png"])
+  })
+
+  test("existing roots with no usage in the year produce no artifacts", () => {
+    const home = tempDir("ai-wrap-home-")
+    const cwd = tempDir("ai-wrap-cwd-")
+    mkdirSync(join(home, ".claude", "projects"), { recursive: true })
+    mkdirSync(join(home, ".codex", "sessions"), { recursive: true })
+    const result = run(["--poster-only"], { cwd, home })
+    expect(result.code).toBe(1)
+    expect(result.stderr).toContain("usage found")
+    expect(readdirSync(cwd)).toEqual([])
+  })
 })

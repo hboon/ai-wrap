@@ -11,6 +11,9 @@ importers:
       '@napi-rs/canvas':
         specifier: 1.2.1
         version: 1.2.1
+      qrcode-generator:
+        specifier: 2.0.4
+        version: 2.0.4
     devDependencies:
       '@types/bun':
         specifier: ^1.4.5
@@ -18,6 +21,9 @@ importers:
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
+      jsqr:
+        specifier: 1.4.0
+        version: 1.4.0
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -223,6 +229,12 @@ packages:
   bun-types@1.4.5:
     resolution: {integrity: sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg==}
 
+  jsqr@1.4.0:
+    resolution: {integrity: sha512-dxLob7q65Xg2DvstYkRpkYtmKm2sPJ9oFhrhmudT1dZvNFFTlroai3AWSpLey/w5vMcLBXRgOJsbXpdN9HzU/A==}
+
+  qrcode-generator@2.0.4:
+    resolution: {integrity: sha512-mZSiP6RnbHl4xL2Ap5HfkjLnmxfKcPWpWe/c+5XxCuetEenqmNFf1FH/ftXPCtFG5/TDobjsjz6sSNL0Sr8Z9g==}
+
   typescript@7.0.2:
     resolution: {integrity: sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA==}
     engines: {node: '>=16.20.0'}
@@ -355,6 +367,10 @@ snapshots:
     dependencies:
       '@types/node': 26.6.11
       undici-types: 8.14.1
+
+  jsqr@1.4.0: {}
+
+  qrcode-generator@2.0.4: {}
 
   typescript@7.0.2:
     optionalDependencies:

@@ -8,6 +8,7 @@
   },
   "files": [
     "dist",
+    "assets/linkbunny-logo.png",
     "fonts",
     "LICENSE",
     "README.md",
@@ -33,11 +34,13 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@napi-rs/canvas": "1.2.1"
+    "@napi-rs/canvas": "1.2.1",
+    "qrcode-generator": "2.0.4"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
     "@types/node": "^26.6.11",
+    "jsqr": "1.4.0",
     "typescript": "^7.0.2"
   }
 }
