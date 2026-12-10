@@ -1,0 +1,45 @@
+name: Packed CLI cross-platform smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  packed:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            target: darwin-x64
+          - runner: macos-15
+            target: darwin-arm64
+          - runner: ubuntu-24.04
+            target: linux-x64
+            libc: gnu
+          - runner: windows-2025
+            target: win32-x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      AI_WRAP_EXPECT_TARGET: ${{ matrix.target }}
+      AI_WRAP_EXPECT_LIBC: ${{ matrix.libc }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.3'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '9.2.0'
+      - run: pnpm i --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun test
+      # Requires a runner-provided FFmpeg with libx264; absence fails this lane.
+      - shell: bash
+        run: npm run test:packed -- "$RUNNER_TEMP/ai-wrap-packed-smoke"

@@ -26,6 +26,7 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
+    "test:packed": "node test/packed-smoke.ts",
     "prepack": "tsc -p tsconfig.build.json",
     "cli": "bun src/cli.ts"
   },
