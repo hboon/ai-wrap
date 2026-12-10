@@ -40,6 +40,7 @@
   ],
   "author": "Hwee-Boon Yar",
   "license": "MIT",
+  "homepage": "https://getlinkbunny.com/ai-wrap",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/hboon/ai-wrap.git"

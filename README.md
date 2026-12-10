@@ -2,6 +2,8 @@
 
 ai-wrap reads the usage logs Claude Code and Codex already keep on your machine and turns a year of them into a 15-second portrait video: session starts, total tokens, an estimate at API rates and how much of your input came from the prompt cache.
 
+[ai-wrap website](https://getlinkbunny.com/ai-wrap) · [Source on GitHub](https://github.com/hboon/ai-wrap) · [Report an issue](https://github.com/hboon/ai-wrap/issues)
+
 It writes three files into the folder you run it from:
 
 - `ai-wrap-2026.mp4`: 1080×1920, 15 seconds, silent, H.264
@@ -29,7 +31,7 @@ You need:
 - A current LTS Node release, preferably Node 24 or newer (Node 22.15+ has Zstandard support). Node 20 and older Node 22 releases run the CLI in partial-history mode: compressed Codex logs (`.jsonl.zst`) are skipped and ai-wrap reports the missing coverage. Use a supported, patched Node release for full ordinary log history.
 - For MP4 output, [FFmpeg](https://ffmpeg.org/download.html) with the libx264 encoder on your `PATH`: for example, `brew install ffmpeg` on macOS or your Linux distribution’s FFmpeg package. On Windows, use a compatible `ffmpeg.exe` with libx264. FFmpeg is not bundled; check `ffmpeg -hide_banner -encoders` for libx264, or pass `--ffmpeg <executable path>`. If you request video and FFmpeg is missing or fails, ai-wrap writes the poster and share text and exits with code 3.
 
-The packaged CLI has been tested on macOS (Apple silicon). Intel macOS, GNU Linux x64/ARM64, Linux musl x64/ARM64 and Windows x64/ARM64 have renderer prebuilds but await ai-wrap target testing. Use a supported 64-bit Node build for your OS, CPU and (on Linux) libc. npm installs the matching [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas) optional binary, not every platform binary. Do not copy installed dependencies between platforms. ai-wrap and its runtime dependencies use no install scripts.
+The packaged CLI has been tested on macOS (Apple silicon). Intel macOS, GNU Linux x64/ARM64, Linux musl x64/ARM64 and Windows x64/ARM64 are supported by the renderer dependency's prebuilt binaries, but ai-wrap has not been tested on those targets. Use a supported 64-bit Node build for your OS, CPU and (on Linux) libc. npm installs the matching [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas) optional binary, not every platform binary. Do not copy installed dependencies between platforms. ai-wrap and its runtime dependencies use no install scripts.
 
 Help, version and dry runs do not need the native renderer. Poster and video output do.
 
