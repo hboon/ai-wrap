@@ -1,5 +1,5 @@
 {
-  "name": "ai-wrap",
+  "name": "@hboon/ai-wrap",
   "version": "0.1.0",
   "description": "Turn your local Claude Code and Codex usage logs into a 15-second portrait recap video",
   "type": "module",

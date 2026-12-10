@@ -64,7 +64,8 @@ function npx(args: string[], expected = 0, offline = true) {
 assert.equal(npx(["--version"], 0, false).stdout.trim(), pack.version)
 assert(npx(["--help"]).stdout.includes("--dry-run"))
 const installs = readdirSync(join(cache, "_npx")).map((name) => join(cache, "_npx", name, "node_modules"))
-const modules = installs.find((dir) => existsSync(join(dir, "ai-wrap", "package.json")))
+const packageSegments = (pack.name as string).split("/")
+const modules = installs.find((dir) => existsSync(join(dir, ...packageSegments, "package.json")))
 assert(modules, "Could not find installed npx package")
 const installedCanvas = readdirSync(join(modules, "@napi-rs")).sort()
 assert.deepEqual(installedCanvas, ["canvas", `canvas-${variant}`].sort())
@@ -110,7 +111,7 @@ console.log(`Concatenated zstd: ${multiSummary.input}/16 input tokens, ${multiSu
 
 // Copy only the installed package, not its dependencies, to make native absence real.
 const noNative = join(root, "without-native")
-cpSync(join(modules, "ai-wrap"), noNative, { recursive: true })
+cpSync(join(modules, ...packageSegments), noNative, { recursive: true })
 const nakedCLI = join(noNative, "dist", "cli.js")
 assert.equal(run(process.execPath, [nakedCLI, "--version"]).stdout.trim(), pack.version)
 assert(run(process.execPath, [nakedCLI, "--help"]).stdout.includes("--dry-run"))

@@ -21,10 +21,10 @@ The branded QR on the poster and video points to `https://getlinkbunny.com/ai-wr
 Once published on npm, run ai-wrap in the folder where you want the output files:
 
 ```bash
-npx ai-wrap
+npx @hboon/ai-wrap
 ```
 
-Use `bunx ai-wrap` if you prefer Bun. To try it without reading your logs, run `npx ai-wrap --demo --poster-only`.
+Use `bunx @hboon/ai-wrap` if you prefer Bun. To try it without reading your logs, run `npx @hboon/ai-wrap --demo --poster-only`.
 
 You need:
 
@@ -38,7 +38,7 @@ Help, version and dry runs do not need the native renderer. Poster and video out
 On Windows, if PowerShell blocks `npx.ps1`, use `npx.cmd`. Quote paths with spaces and use the real FFmpeg executable, not a batch file:
 
 ```powershell
-npx.cmd ai-wrap --codex-root "~\.codex" -o "~\Videos" --ffmpeg "C:\Program Files\FFmpeg\bin\ffmpeg.exe"
+npx.cmd "@hboon/ai-wrap" --codex-root "~\.codex" -o "~\Videos" --ffmpeg "C:\Program Files\FFmpeg\bin\ffmpeg.exe"
 ```
 
 In WSL, Linux Node uses the Linux home directory and Linux renderer. Pass explicit roots to read accessible Windows logs.
@@ -48,11 +48,11 @@ In WSL, Linux Node uses the Linux home directory and Linux renderer. Pass explic
 ai-wrap reads logs and renders offline once its dependencies are installed. For offline use with `npx`, first run the same package from the same npm cache while online:
 
 ```bash
-npx --yes --include=optional ai-wrap@0.1.0 --version
-npx --offline --yes --include=optional ai-wrap@0.1.0
+npx --yes --include=optional @hboon/ai-wrap@0.1.0 --version
+npx --offline --yes --include=optional @hboon/ai-wrap@0.1.0
 ```
 
-The native canvas binary for your platform is an npm optional dependency, so both commands enable optional dependencies. An npm cache that contains the tarball or the canvas JavaScript package alone can still be missing that binary. If a cached run reports `Cannot find native binding`, add `--cache <directory>` before `ai-wrap@0.1.0` in both commands, using a new cache directory.
+The native canvas binary for your platform is an npm optional dependency, so both commands enable optional dependencies. An npm cache that contains the tarball or the canvas JavaScript package alone can still be missing that binary. If a cached run reports `Cannot find native binding`, add `--cache <directory>` before `@hboon/ai-wrap@0.1.0` in both commands, using a new cache directory.
 
 ### Run from a checkout or an unpublished package
 
@@ -60,30 +60,30 @@ In a local checkout:
 
 ```bash
 pnpm i
-npm pack                                  # builds dist/ and writes ai-wrap-0.1.0.tgz
-ai_wrap_tarball="$PWD/ai-wrap-0.1.0.tgz"
+npm pack                                  # builds dist/ and writes hboon-ai-wrap-0.1.0.tgz
+ai_wrap_tarball="$PWD/hboon-ai-wrap-0.1.0.tgz"
 cd ~/Movies
 npx --yes --include=optional --package "$ai_wrap_tarball" ai-wrap
 ```
 
-Use `bunx --package "$ai_wrap_tarball" ai-wrap` to run the same tarball with Bun. To use the tarball offline, substitute `--package "$ai_wrap_tarball" ai-wrap` for `ai-wrap@0.1.0` in both offline setup commands above.
+Use `bunx --package "$ai_wrap_tarball" ai-wrap` to run the same tarball with Bun. To use the tarball offline, substitute `--package "$ai_wrap_tarball" ai-wrap` for `@hboon/ai-wrap@0.1.0` in both offline setup commands above.
 
 From the checkout you can also run `bun src/cli.ts`, or run `bun run build` followed by `node dist/cli.js`. ai-wrap is a CLI, not a library API.
 
 ## Examples
 
 ```bash
-npx ai-wrap                          # this year so far, default log folders
-npx ai-wrap --dry-run                # print the numbers, write nothing
-npx ai-wrap --year 2025 -o ~/Movies  # a past year, into another folder
-npx ai-wrap --tz Europe/Berlin       # bucket dates and hours in another time zone
-npx ai-wrap --json --dry-run         # the summary as JSON on stdout
-npx ai-wrap --no-pricing             # hide the API-rate estimate
-npx ai-wrap --demo                   # the built-in sample (made-up numbers)
-npx ai-wrap --demo --poster-only     # just the sample PNG, no FFmpeg needed
+npx @hboon/ai-wrap                          # this year so far, default log folders
+npx @hboon/ai-wrap --dry-run                # print the numbers, write nothing
+npx @hboon/ai-wrap --year 2025 -o ~/Movies  # a past year, into another folder
+npx @hboon/ai-wrap --tz Europe/Berlin       # bucket dates and hours in another time zone
+npx @hboon/ai-wrap --json --dry-run         # the summary as JSON on stdout
+npx @hboon/ai-wrap --no-pricing             # hide the API-rate estimate
+npx @hboon/ai-wrap --demo                   # the built-in sample (made-up numbers)
+npx @hboon/ai-wrap --demo --poster-only     # just the sample PNG, no FFmpeg needed
 ```
 
-Run `npx ai-wrap --help` for every option.
+Run `npx @hboon/ai-wrap --help` for every option.
 
 ## Which logs it reads
 
@@ -95,7 +95,7 @@ By default ai-wrap looks in:
 If you use several Claude Code or Codex accounts with separate config folders, add each one:
 
 ```bash
-npx ai-wrap --claude-root ~/.claude-work --claude-root ~/.claude-personal --codex-root ~/codex-backup
+npx @hboon/ai-wrap --claude-root ~/.claude-work --claude-root ~/.claude-personal --codex-root ~/codex-backup
 ```
 
 Each `--claude-root` can be a config folder or its `projects/` folder. Each `--codex-root` can be a Codex home or a sessions folder. Add `--no-default-roots` to read only the folders you list. ai-wrap does not guess which account a log belongs to; a folder is just a folder.
