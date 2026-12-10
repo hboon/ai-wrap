@@ -21,19 +21,29 @@ git clone <this repository> ai-wrap && cd ai-wrap
 pnpm i
 npm pack                                  # builds dist/ and writes ai-wrap-0.1.0.tgz
 cd ~/Movies                               # files go to the folder you run it from
-npx --yes --package ~/path/to/ai-wrap/ai-wrap-0.1.0.tgz ai-wrap
+ai_wrap_tarball="$HOME/path/to/ai-wrap/ai-wrap-0.1.0.tgz"
+npx --yes --package "$ai_wrap_tarball" ai-wrap
 ```
 
 From a checkout you can also run the source directly with `bun src/cli.ts` or the built file with `node dist/cli.js`.
 
-Once it is published, `npx ai-wrap` and `bunx ai-wrap` will work too. Installing the package needs the network; reading logs and rendering do not.
+You can also run the tarball with `bunx --package "$ai_wrap_tarball" ai-wrap`. After publication, use `npx ai-wrap` or `bunx ai-wrap`.
+
+ai-wrap reads logs and renders offline once its dependencies are installed. For offline use with `npx`, first run the same package from the same npm cache while online:
+
+```bash
+npx --yes --include=optional --package "$ai_wrap_tarball" ai-wrap --version
+npx --offline --yes --include=optional --package "$ai_wrap_tarball" ai-wrap
+```
+
+The native canvas binary for your platform is an npm optional dependency, so both commands enable optional dependencies explicitly. An npm cache that contains the tarball or the canvas JavaScript package alone can still be missing that binary. If a cached run reports “Cannot find native binding,” add `--cache <directory>` before `ai-wrap` in both commands, using a new cache directory.
 
 You need:
 
 - Node 20 or newer. Codex stores older sessions as `.jsonl.zst`, and Node only reads those from 22.15. On older Node those files are skipped and the summary says how many.
 - FFmpeg with the libx264 encoder on your `PATH` (`brew install ffmpeg` on macOS), or pass `--ffmpeg <path>`. Without it you still get the poster and the text, and ai-wrap exits with code 3.
 
-I have only tested it on macOS (Apple silicon). The renderer is [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas), which ships prebuilt binaries for macOS, Linux and Windows and has no install scripts, so it should work elsewhere, but I haven't checked Linux or Windows yet.
+The packaged CLI has been tested on macOS (Apple silicon). The renderer, [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas), ships prebuilt binaries for macOS, Linux and Windows and uses no install scripts.
 
 ## Examples
 
