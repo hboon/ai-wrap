@@ -12,6 +12,8 @@ It never replaces a file. If `ai-wrap-2026.mp4` is already there, the next run w
 
 ai-wrap makes no network requests. Its output files hold aggregate numbers and dates (no prompts, code, paths, project names or account IDs). npm or Bun may contact the registry to resolve and download the package and its dependencies.
 
+The branded QR on the poster and video points to `https://getlinkbunny.com/ai-wrap?utm_source=ai-wrap&utm_medium=qr`. The same URL is used for every render; its tags identify ai-wrap as the source and QR as the medium, not unique scans or completed CLI runs.
+
 ## Run it
 
 Once published on npm, run ai-wrap in the folder where you want the output files:

@@ -4,10 +4,10 @@ import qrcode from "qrcode-generator"
 
 export function repositoryQR() {
   const qr = qrcode(0, "H")
-  qr.addData("https://github.com/hboon/ai-wrap")
+  qr.addData("https://getlinkbunny.com/ai-wrap?utm_source=ai-wrap&utm_medium=qr")
   qr.make()
 
-  const modulePixels = 4
+  const modulePixels = 3
   const quietModules = 4
   const modules = qr.getModuleCount()
   const size = (modules + quietModules * 2) * modulePixels

@@ -57,7 +57,7 @@ test.each([
   expect(Array.from(shareText(summary).match(/Claude Code|Codex/g) ?? [])).toEqual([...shareNames])
 })
 
-test("the branded repository QR decodes from the whole poster at full and half size", async () => {
+test("the branded QR decodes to the marketing URL from the whole poster at full and half size", async () => {
   const poster = await loadImage(new ReceiptRenderer(demoSummary()).png(POSTER_TIME))
   expect([poster.width, poster.height]).toEqual([WIDTH, HEIGHT])
   for (const width of [WIDTH, WIDTH / 2]) {
@@ -66,6 +66,6 @@ test("the branded repository QR decodes from the whole poster at full and half s
     ctx.drawImage(poster, 0, 0, width, height)
     const { data } = ctx.getImageData(0, 0, width, height)
     const decoded = jsQR(data, width, height, { inversionAttempts: "dontInvert" })
-    expect(decoded?.data).toBe("https://github.com/hboon/ai-wrap")
+    expect(decoded?.data).toBe("https://getlinkbunny.com/ai-wrap?utm_source=ai-wrap&utm_medium=qr")
   }
 })
