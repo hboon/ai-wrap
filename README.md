@@ -131,7 +131,7 @@ Dates and hours use your system time zone, or `--tz`. The year runs from local m
 
 The dates in the video are the first and last days ai-wrap found usage for. They start on Jan 1 only if your logs go back that far. Logs you no longer have can't be counted:
 
-- Claude Code removes local transcripts after 30 days by default (the `cleanupPeriodDays` setting). If you never changed it, a December run only sees about a month of Claude Code.
+- Claude Code deletes local transcripts after 30 days by default (the `cleanupPeriodDays` setting). That is one reason your Claude Code dates can start well after Jan 1. Run `--dry-run` to see the dates ai-wrap found. Raising `cleanupPeriodDays` keeps transcripts longer from then on, but it can't restore deleted logs, so it won't guarantee a full year.
 - Logs from other machines, deleted logs and logs from versions that didn't record usage are missing too.
 
 When one tool's logs start more than two weeks after the other's, the text file notes when that tool's logs start. The JSON summary also flags shorter coverage. `--dry-run` prints per-tool dates, file counts and any lines it skipped.
