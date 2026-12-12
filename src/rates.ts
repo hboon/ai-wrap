@@ -121,10 +121,13 @@ export function codexRates(model: string, input: number, tier: string | undefine
   }
 }
 
-// Antigravity logs name the model with its reasoning level (for example `gemini-4-hydrogen-low`). Google
-// publishes no API rate for those names, and a level suffix is not assumed to equal a base API model.
-// Add an entry only for an exact logged ID with a first-party rate. See PRICING.md.
-const antigravity = new Map<string, { standard: TokenRates }>()
+// Antigravity logs name the model with its thinking level (for example `gemini-4-hydrogen-low`). Google
+// documents those levels as the Gemini API's thinkingLevel setting on the same model, billed at one rate.
+// Only exact documented IDs are listed, at Gemini API Standard paid rates. See PRICING.md.
+const hydrogen: TokenRates = [1.5, 7.5, 0.075]
+const antigravity = new Map<string, { standard: TokenRates }>(
+  ["", "-low", "-medium", "-high", "-xhigh"].map((level) => [`gemini-4-hydrogen${level}`, { standard: hydrogen }]),
+)
 
 export function antigravityRates(model: string, _prompt: number) {
   const entry = antigravity.get(model)

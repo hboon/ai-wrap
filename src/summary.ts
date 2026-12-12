@@ -5,6 +5,12 @@ import { summarizePricing, type PricingSummary } from "./pricing.ts"
 
 export const SUMMARY_SCHEMA = "ai-wrap.summary/1"
 
+/** Notes about the API-rate estimate, left out with the estimate itself. */
+export const PRICING_NOTES = [
+  "Gemini 4 Hydrogen thinking levels (like gemini-4-hydrogen-low) are valued at Google's Standard paid Gemini API rates for gemini-4-hydrogen. Antigravity plans include usage in a quota, so this is not money spent.",
+  "Some Antigravity usage names a model without a published API rate or lacks a token count, so it is counted but not priced.",
+]
+
 export const PROVIDER_NAMES: Record<Provider, string> = { claude: "Claude Code", codex: "Codex", antigravity: "Antigravity" }
 
 export interface ProviderSummary {
@@ -150,7 +156,8 @@ export function buildSummary(inputs: ProviderInput[], period: Period, nowMs: num
   const antigravity = providers.find((p) => p.provider === "antigravity" && (p.input > 0 || p.output > 0))
   if (antigravity) {
     notes.push("Antigravity input includes cache reads, which its CLI reports beside input, so totals are higher than the CLI's own. Its saved logs do not record thinking tokens.")
-    if (antigravity.pricing.unpricedRecords > 0) notes.push("Antigravity logs name models with a thinking level (like gemini-4-hydrogen-low) that has no published API rate, so that usage is counted but not priced. Antigravity plans include usage in a quota; no money is implied.")
+    if (antigravity.pricing.pricedRecords > 0) notes.push(PRICING_NOTES[0])
+    if (antigravity.pricing.unpricedRecords > 0) notes.push(PRICING_NOTES[1])
   }
 
   const sum = (pick: (p: ProviderSummary) => number) => providers.reduce((total, p) => total + pick(p), 0)

@@ -115,7 +115,7 @@ It only opens session logs inside those folders (`*.jsonl` for Claude Code, `rol
 
 **Busiest hour.** The local hour with the most session starts. It is left out when there are fewer than five starts or two hours tie.
 
-**$ at API rates.** A USD estimate for the logged tokens at the rates built into ai-wrap. It is not money you spent: it excludes invoices, subscriptions, included plan quota, historical charges and savings. Antigravity logs name models with a thinking level (such as `gemini-4-hydrogen-low`) that has no published API rate, so Antigravity usage is counted but unpriced. If any records are unpriced, the amount is a subtotal and the output shows pricing coverage. See [the pricing snapshot](PRICING.md) for the rates and assumptions.
+**$ at API rates.** A USD estimate for the logged tokens at the rates built into ai-wrap. It is not money you spent: it excludes invoices, subscriptions, included plan quota, historical charges and savings. Antigravity's Gemini 4 Hydrogen thinking levels (such as `gemini-4-hydrogen-low`) are valued at Google's Standard paid Gemini API rate for `gemini-4-hydrogen`. Its logs leave out thinking tokens, which the API bills as output, so that part of the estimate is low. Other Antigravity models are counted but unpriced. If any records are unpriced, the amount is a subtotal and the output shows pricing coverage. See [the pricing snapshot](PRICING.md) for the rates and assumptions.
 
 ### Duplicates
 

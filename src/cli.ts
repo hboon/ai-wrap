@@ -11,7 +11,7 @@ import { pricingLines } from "./pricing.ts"
 import { discoverRoots, expandHome, tildify, type Provider } from "./roots.ts"
 import { scan } from "./scan.ts"
 import { shareText } from "./share.ts"
-import { PROVIDER_NAMES, publicSummary, type Summary } from "./summary.ts"
+import { PRICING_NOTES, PROVIDER_NAMES, publicSummary, type Summary } from "./summary.ts"
 import { isValidTimeZone, localParts, proseDate, systemTimeZone, yearPeriod } from "./time.ts"
 
 const HELP = `ai-wrap: a 15-second portrait recap of your Claude Code, Codex and Antigravity usage
@@ -232,7 +232,10 @@ async function main(argv: string[]): Promise<number> {
     if (unreadable) process.stderr.write(`Coverage: ${grouped(unreadable)} log files could not be read completely. Totals may be incomplete.\n`)
   }
 
-  if (values["no-pricing"]) summary.pricing = null
+  if (values["no-pricing"]) {
+    summary.pricing = null
+    summary.notes = summary.notes.filter((note) => !PRICING_NOTES.includes(note))
+  }
   say()
   for (const line of summaryLines(summary)) say(line)
   if (values.json) process.stdout.write(`${JSON.stringify(publicSummary(summary), null, 2)}\n`)

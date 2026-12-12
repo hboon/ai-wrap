@@ -51,12 +51,24 @@ charges, savings, credits and non-token fees.
   and [Fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode)
   describe the usage fields and rate multipliers.
 
-- Antigravity has no embedded rates. [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing)
-  lists `gemini-4-hydrogen`, but Antigravity logs record names with a thinking
-  level, such as `gemini-4-hydrogen-low`. No Google document maps those names
-  to an API model ID, so ai-wrap does not price them. Antigravity's
+- Antigravity logs record a model with its thinking level, such as
+  `gemini-4-hydrogen-low`. Antigravity's [models page](https://antigravity.google/docs/models/)
+  describes `low`, `medium`, `high` and `xhigh` as thinking levels of the named
+  model, and its [headless docs](https://antigravity.google/docs/cli/headless/)
+  list `gemini-4-hydrogen-low` as "Gemini 4 Hydrogen (Low)". The
+  [Gemini 4 Hydrogen model page](https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen)
+  (checked 2026-12-12) lists the same four levels as the API's thinking
+  setting on the one model `gemini-4-hydrogen`, at one price that bills thinking
+  as output: Standard paid tier $1.50 input, $0.075 cached input and $7.50
+  output per million tokens, with no long-context tier. ai-wrap applies that
+  rate to `gemini-4-hydrogen` and its four level names only. Every other
+  Antigravity name, such as other Gemini 4 models, stays unpriced. This is an
+  API-equivalent estimate: Antigravity's
   [plans](https://antigravity.google/docs/plans/?app=antigravity) include
   usage in a quota, and nothing in the logs says what, if anything, was paid.
+  Google's [pricing page](https://ai.google.dev/gemini-api/docs/pricing) adds
+  paid Gemini 4 cache writes from January 12, 2027; they are not in the
+  2026-12-12 snapshot, and Antigravity logs carry no cache write count.
 
 The pinned [MIT-licensed ccusage source](https://github.com/ccusage/ccusage/tree/997ad7f90189867d9f218aa0e7401586e3b9fde8)
 helped verify how older Codex logs carry model context. The embedded table
@@ -66,10 +78,14 @@ code, datasets, or heuristics are bundled. Runtime never fetches rates.
 ccusage at [ec5196c](https://github.com/ccusage/ccusage/tree/ec5196c0a7ec35f40584dc910a2d6dcac0ee40b0)
 also reads Antigravity, from its conversation databases rather than these
 transcripts. It also keeps cache reads separate from uncached input, as
-ai-wrap does. Its pricing differs on purpose: it can fetch LiteLLM and
-models.dev rates at runtime, and it matches model names loosely, ignoring
-effort suffixes such as `-low`. ai-wrap prices only exact IDs from first-party
-pages, embedded offline.
+ai-wrap does. It has no Antigravity-specific Hydrogen mapping. A logged
+`gemini-4-hydrogen-low` passes through its name normalization unchanged and is
+priced by a fuzzy lookup that treats any effort word (`-low` to `-xhigh`) as
+price-neutral for every model, which lands on the `gemini-4-hydrogen` row of
+its embedded models.dev snapshot ($1.50, $0.075 and $7.50, matching Google).
+Its report commands also fetch LiteLLM and models.dev rates unless run with
+`--offline`. ai-wrap reaches the same rate from Google's own documentation,
+for the documented Hydrogen names only, embedded offline.
 
 ## How ai-wrap prices a record
 
@@ -77,9 +93,11 @@ pages, embedded offline.
   write split distinguishes 5-minute and 1-hour writes. When a nonzero write
   count has no split, ai-wrap uses the default 5-minute rate and reports the
   assumption. An inconsistent split leaves the response unpriced.
-- Antigravity reports uncached input, cache reads and output separately; its
-  saved logs have no cache write or thinking counts. Only exact logged model IDs
-  with a first-party rate would be priced, and there are none today.
+- Antigravity reports uncached input, cache reads and output separately, so
+  each is charged once at its own rate. Its saved logs have no cache write or
+  thinking counts. The API bills thinking as output, so the estimate is low by
+  the unrecorded thinking, and the output reports how many priced records
+  leave thinking out.
 - Codex reports total input, with reads and paid writes as subsets. Reasoning
   is already part of output and is charged once at the output rate. For models
   with paid writes, ai-wrap uses the default 30-minute rate if there is no

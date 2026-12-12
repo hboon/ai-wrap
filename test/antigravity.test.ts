@@ -58,8 +58,11 @@ describe("Antigravity adapter", () => {
     expect(result.toolRequests).toBe(3)
     expect(result.sessionStarts.sort()).toEqual(["09:56:58", "09:57:06", "09:57:14"].map((time) => Date.parse(`2026-12-12T${time}Z`)))
     expect(result.stats).toMatchObject({ files: 3, filesWithUsage: 3, usageRecords: 5, duplicateRecords: 0, incompleteRecords: 0, conflictingRecords: 0 })
-    // No published API rate exists for the logged level-suffixed name, so usage is counted but unpriced.
-    expect(summarizePricing([result.pricing])).toMatchObject({ amountUSD: null, pricedRecords: 0, unpricedRecords: 5, unpricedTokens: 36_003 + 16_840 + 574 })
+    // gemini-4-hydrogen Standard: uncached 36,003 × $1.50, cache reads 16,840 × $0.075 (not again as input), output 574 × $7.50.
+    expect(result.pricing.picodollars).toBe(54_004_500_000n + 1_263_000_000n + 4_305_000_000n)
+    expect(summarizePricing([result.pricing])).toMatchObject({
+      amountUSD: "0.06", pricedRecords: 5, unpricedRecords: 0, pricedTokens: 36_003 + 16_840 + 574, unrecordedThinkingRecords: 5,
+    })
 
     const summary = buildSummary([{ provider: "antigravity", roots: 1, result }], period2026, NOW)
     // AI Wrap's total adds cache reads to the CLI's own total (input + output = 36,577).
@@ -118,7 +121,8 @@ describe("Antigravity adapter", () => {
     expect(result.stats).toMatchObject({ incompleteRecords: 5, conflictingRecords: 1, duplicateRecords: 1 })
     expect(result.stats.lines).toMatchObject({ corrupt: 1, truncatedTail: 1 })
     expect(result.sessionStarts).toEqual([])
-    expect(summarizePricing([result.pricing])).toMatchObject({ amountUSD: null, pricedRecords: 0, unpricedRecords: 6 })
+    // Only steps 1 and 7 have every count and a priced model; nothing missing is priced as zero.
+    expect(summarizePricing([result.pricing])).toMatchObject({ pricedRecords: 2, unpricedRecords: 4, unpricedTokens: 7 + 25 + 0 + 2 })
   })
 
   test("each step is dated and attributed on its own; only an explicit completed first input starts a session", async () => {
@@ -142,9 +146,15 @@ describe("Antigravity adapter", () => {
     expect(buildSummary([{ provider: "antigravity", roots: 1, result: singapore }], yearPeriod(2027, "Asia/Singapore", Date.parse("2027-02-01T00:00:00Z")), Date.parse("2027-02-01T00:00:00Z")).sessions).toBe(1)
   })
 
-  test("model names are never aliased to a priced API model", () => {
-    for (const model of ["gemini-4-hydrogen-low", "gemini-4-hydrogen", "gpt-6.3-astra", undefined]) {
-      expect(antigravityPrice(model, 100, 10, 0)).toBeUndefined()
+  test("only gemini-4-hydrogen and its documented thinking levels are priced, at one rate", () => {
+    // Case 2's second step: 2,253 uncached × $1.50 + 8,413 cache reads × $0.075 + 83 output × $7.50.
+    const quote = { picodollars: 3_379_500_000n + 630_975_000n + 622_500_000n, unrecordedThinking: true }
+    for (const model of ["gemini-4-hydrogen", "gemini-4-hydrogen-low", "gemini-4-hydrogen-medium", "gemini-4-hydrogen-high", "gemini-4-hydrogen-xhigh"]) {
+      expect(antigravityPrice(model, 2_253, 83, 8_413)).toEqual(quote)
+    }
+    expect(antigravityPrice("gemini-4-hydrogen-low", 2_253, 83, undefined)).toBeUndefined()
+    for (const model of ["gemini-4-hydrogen-thinking", "gemini-4-hydrogen-extra", "Gemini-4-Hydrogen-Low", "models/gemini-4-hydrogen-low", "gemini-4-neon-low", "gemini-4-argon-high", "gpt-6.3-astra", undefined]) {
+      expect(antigravityPrice(model, 2_253, 83, 8_413)).toBeUndefined()
     }
   })
 

@@ -10,6 +10,7 @@ interface Quote {
   assumedFiveMinuteWrite?: boolean
   assumedThirtyMinuteWrite?: boolean
   unknownCodexWrites?: boolean
+  unrecordedThinking?: boolean
 }
 
 export interface PricingTotals {
@@ -22,13 +23,15 @@ export interface PricingTotals {
   assumedFiveMinuteWriteRecords: number
   assumedThirtyMinuteWriteRecords: number
   unknownCodexWriteRecords: number
+  /** Priced records whose logs omit billable thinking tokens, so the estimate leaves them out. */
+  unrecordedThinkingRecords: number
 }
 
 export function emptyPricing(): PricingTotals {
   return {
     picodollars: 0n, pricedRecords: 0, unpricedRecords: 0, pricedTokens: 0, unpricedTokens: 0,
     assumedStandardTierRecords: 0, assumedFiveMinuteWriteRecords: 0, assumedThirtyMinuteWriteRecords: 0,
-    unknownCodexWriteRecords: 0,
+    unknownCodexWriteRecords: 0, unrecordedThinkingRecords: 0,
   }
 }
 
@@ -45,6 +48,7 @@ export function recordPrice(totals: PricingTotals, tokens: number, quote: Quote 
   if (quote.assumedFiveMinuteWrite) totals.assumedFiveMinuteWriteRecords++
   if (quote.assumedThirtyMinuteWrite) totals.assumedThirtyMinuteWriteRecords++
   if (quote.unknownCodexWrites) totals.unknownCodexWriteRecords++
+  if (quote.unrecordedThinking) totals.unrecordedThinkingRecords++
 }
 
 function charge(tokens: number, usdPerMillion: number): bigint {
@@ -112,12 +116,15 @@ export function codexPrice(
   }
 }
 
-/** Antigravity reports uncached input and cache reads separately. Only exact published model IDs are priced. */
+/**
+ * Antigravity reports uncached input and cache reads separately, so each is charged once at its own rate.
+ * The API bills thinking as output, but saved logs omit thinking tokens; the quote leaves them out and says so.
+ */
 export function antigravityPrice(model: string | undefined, input: number | undefined, output: number | undefined, read: number | undefined): Quote | undefined {
   if (!model || input === undefined || output === undefined || read === undefined) return
   const rates = antigravityRates(model, input + read)
   if (!rates) return
-  return { picodollars: charge(input, rates.input) + charge(read, rates.read) + charge(output, rates.output) }
+  return { picodollars: charge(input, rates.input) + charge(read, rates.read) + charge(output, rates.output), unrecordedThinking: true }
 }
 
 export interface PricingSummary extends Omit<PricingTotals, "picodollars"> {
@@ -142,6 +149,7 @@ export function summarizePricing(totals: PricingTotals[]): PricingSummary {
     sum.assumedFiveMinuteWriteRecords += total.assumedFiveMinuteWriteRecords
     sum.assumedThirtyMinuteWriteRecords += total.assumedThirtyMinuteWriteRecords
     sum.unknownCodexWriteRecords += total.unknownCodexWriteRecords
+    sum.unrecordedThinkingRecords += total.unrecordedThinkingRecords
   }
   const { picodollars, ...coverage } = sum
   const cents = (picodollars + PICODOLLARS_PER_CENT / 2n) / PICODOLLARS_PER_CENT
@@ -172,6 +180,7 @@ export function pricingLines(pricing: PricingSummary): string[] {
     pricing.assumedFiveMinuteWriteRecords > 0 && `5-minute Claude cache writes assumed where the duration was missing (${grouped(pricing.assumedFiveMinuteWriteRecords)} records).`,
     pricing.assumedThirtyMinuteWriteRecords > 0 && `30-minute Codex cache writes assumed where the duration was missing (${grouped(pricing.assumedThirtyMinuteWriteRecords)} records).`,
     pricing.unknownCodexWriteRecords > 0 && `Codex input without a paid cache-write breakdown valued at the uncached rate (${grouped(pricing.unknownCodexWriteRecords)} records).`,
+    pricing.unrecordedThinkingRecords > 0 && `Antigravity thinking tokens are not in its logs, so the estimate leaves them out (${grouped(pricing.unrecordedThinkingRecords)} records).`,
   ].filter((line): line is string => typeof line === "string")
   return [
     `${value} (USD estimate, ${pricing.asOf} snapshot).`,

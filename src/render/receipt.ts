@@ -290,8 +290,10 @@ export class ReceiptRenderer {
     if (pricing) {
       const date = `${shortDate(pricing.asOf)}, ${pricing.asOf.slice(0, 4)}`
       const cache = pricing.assumedFiveMinuteWriteRecords > 0 || pricing.assumedThirtyMinuteWriteRecords > 0 || pricing.unknownCodexWriteRecords > 0
-      const qualification = cache ? " · CACHE WRITE ESTIMATES" : ""
-      a.label(`USD ESTIMATE · ${date}${qualification}`, x + 2, y + 251, 19, ink, { opacity: ease(p * 3 - 2) })
+      const qualification = `${cache ? " · CACHE WRITE ESTIMATES" : ""}${pricing.unrecordedThinkingRecords > 0 ? " · THINKING NOT LOGGED" : ""}`
+      const note = `USD ESTIMATE · ${date}${qualification}`
+      const noteSize = Math.min(19, Math.floor(19 * (width - 4) / a.width(note, 19)))
+      a.label(note, x + 2, y + 251, noteSize, ink, { opacity: ease(p * 3 - 2) })
     }
   }
 
