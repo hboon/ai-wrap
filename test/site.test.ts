@@ -46,6 +46,16 @@ describe("ai-wrap.com site", () => {
     expect(pngSize(join(publicDir, "media", "og.png"))).toEqual({ width: 1200, height: 630 })
   })
 
+  test("existing QR codes and maker attribution link to their respective LinkBunny pages", () => {
+    const qr = html.match(/<p>The QR code.*?<\/p>/s)?.[0] ?? ""
+    expect(attr("href", qr)).toContain("https://getlinkbunny.com/ai-wrap")
+    expect(decode(qr)).toContain("the AI Wrap page on LinkBunny")
+    const maker = html.match(/<p class="maker">.*?<\/p>/s)?.[0] ?? ""
+    expect(attr("href", maker)).toContain("https://getlinkbunny.com/")
+    expect(attr("src", maker)).toContain("/media/linkbunny-logo-96.png")
+    expect(decode(maker)).toContain("Made by Boon, who also makes LinkBunny")
+  })
+
   test("the sample poster is the accepted public poster and is labelled as made up", () => {
     const poster = readFileSync(join(publicDir, "media", "sample-poster.png"))
     expect(createHash("sha256").update(poster).digest("hex")).toBe(acceptedPosterSHA256)

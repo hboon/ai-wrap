@@ -146,6 +146,7 @@ th { font: 500 13px/1.4 var(--mono); letter-spacing: 0.06em; text-transform: upp
 .footer { border-top: 1px solid var(--rule); padding: 36px 0 48px; font-size: 15px; color: var(--muted); }
 .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px; }
 .footer p { margin: 0; }
+.maker { text-wrap: balance; }
 .signature { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ink); text-decoration: none; vertical-align: middle; }
 .signature img { border-radius: 50%; }
 .signature:hover { color: var(--accent); }
