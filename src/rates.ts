@@ -120,3 +120,15 @@ export function codexRates(model: string, input: number, tier: string | undefine
     longWrite: inputRate * (entry.paidCacheWrites ? 2.5 : 1),
   }
 }
+
+// Antigravity logs name the model with its reasoning level (for example `gemini-4-hydrogen-low`). Google
+// publishes no API rate for those names, and a level suffix is not assumed to equal a base API model.
+// Add an entry only for an exact logged ID with a first-party rate. See PRICING.md.
+const antigravity = new Map<string, { standard: TokenRates }>()
+
+export function antigravityRates(model: string, _prompt: number) {
+  const entry = antigravity.get(model)
+  if (!entry) return
+  const [input, output, read] = entry.standard
+  return { input, output, read }
+}

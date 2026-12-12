@@ -1,6 +1,6 @@
 # ai-wrap
 
-ai-wrap reads the usage logs Claude Code and Codex already keep on your machine and turns a year of them into a 15-second portrait video: session starts, total tokens, an estimate at API rates and how much of your input came from the prompt cache.
+ai-wrap reads the usage logs Claude Code, Codex and the Antigravity CLI already keep on your machine and turns a year of them into a 15-second portrait video: session starts, total tokens, an estimate at API rates and how much of your input came from the prompt cache.
 
 [ai-wrap website](https://getlinkbunny.com/ai-wrap) · [Source on GitHub](https://github.com/hboon/ai-wrap) · [Report an issue](https://github.com/hboon/ai-wrap/issues)
 
@@ -91,6 +91,7 @@ By default ai-wrap looks in:
 
 - Claude Code: `$CLAUDE_CONFIG_DIR`, `~/.claude` and `~/.config/claude` (it reads the `projects/` folder inside each)
 - Codex: `$CODEX_HOME` and `~/.codex` (it reads `sessions/` and `archived_sessions/`)
+- Antigravity CLI: `~/.gemini/antigravity-cli` (it reads `brain/<conversation>/.system_generated/logs/`)
 
 If you use several Claude Code or Codex accounts with separate config folders, add each one:
 
@@ -98,23 +99,23 @@ If you use several Claude Code or Codex accounts with separate config folders, a
 npx @hboon/ai-wrap --claude-root ~/.claude-work --claude-root ~/.claude-personal --codex-root ~/codex-backup
 ```
 
-Each `--claude-root` can be a config folder or its `projects/` folder. Each `--codex-root` can be a Codex home or a sessions folder. Add `--no-default-roots` to read only the folders you list. ai-wrap does not guess which account a log belongs to; a folder is just a folder.
+Each `--claude-root` can be a config folder or its `projects/` folder. Each `--codex-root` can be a Codex home or a sessions folder. Each `--antigravity-root` can be an Antigravity CLI data folder or its `brain/` folder. Skip a tool with `--no-claude`, `--no-codex` or `--no-antigravity`. Add `--no-default-roots` to read only the folders you list. ai-wrap does not guess which account a log belongs to; a folder is just a folder.
 
 On native Windows, `~` means `%USERPROFILE%`. An existing directory in `CLAUDE_CONFIG_DIR` or `CODEX_HOME` is treated as one path even if its name contains commas.
 
-It only opens session logs inside those folders (`*.jsonl` for Claude Code, `rollout-*.jsonl`, `.jsonl.zst` and `.jsonl.gz` for Codex). It doesn't follow symlinks below the folder you pick, and it never writes to the log folders.
+It only opens session logs inside those folders (`*.jsonl` for Claude Code, `rollout-*.jsonl`, `.jsonl.zst` and `.jsonl.gz` for Codex, `transcript.jsonl` for Antigravity, or `transcript_full.jsonl` when that is the only copy). It doesn't follow symlinks below the folder you pick, and it never writes to the log folders.
 
 ## What it counts
 
-**Session starts.** Top-level sessions that started in the year. Claude Code subagents and Codex subagent threads add tokens but don't count as sessions. A session you started last December and resumed in January adds January tokens but not a January start.
+**Session starts.** Top-level sessions that started in the year. Claude Code subagents and Codex subagent threads add tokens but don't count as sessions. An Antigravity conversation counts when its first step is your own completed input. A session you started last December and resumed in January adds January tokens but not a January start.
 
-**Total tokens.** Input plus output. Cache reads are already part of input, so they are not added again. Reasoning tokens are already part of output, so they are not added either. For Claude Code, ai-wrap adds uncached tokens, cache writes and cache reads, as Anthropic defines it. Codex already reports cached tokens inside its input count.
+**Total tokens.** Input plus output. Cache reads are already part of input, so they are not added again. Reasoning tokens are already part of output, so they are not added either. For Claude Code, ai-wrap adds uncached tokens, cache writes and cache reads, as Anthropic defines it. Codex already reports cached tokens inside its input count. Antigravity reports cache reads beside its input count, so ai-wrap adds them once; its total is therefore higher than the Antigravity CLI's own total, which leaves cache reads out. Antigravity's saved logs don't record thinking tokens, so the JSON summary shows its reasoning as `null` rather than zero.
 
 **Caching.** Cache reads divided by input, over the records that report cache reads. It measures token volume. A cache hit rate would count requests instead, and neither number says anything about cost.
 
 **Busiest hour.** The local hour with the most session starts. It is left out when there are fewer than five starts or two hours tie.
 
-**$ at API rates.** A USD estimate for the logged tokens at the rates built into ai-wrap. It excludes invoices, subscriptions, historical charges and savings. If any records are unpriced, the amount is a subtotal and the output shows pricing coverage. See [the pricing snapshot](PRICING.md) for the rates and assumptions.
+**$ at API rates.** A USD estimate for the logged tokens at the rates built into ai-wrap. It is not money you spent: it excludes invoices, subscriptions, included plan quota, historical charges and savings. Antigravity logs name models with a thinking level (such as `gemini-4-hydrogen-low`) that has no published API rate, so Antigravity usage is counted but unpriced. If any records are unpriced, the amount is a subtotal and the output shows pricing coverage. See [the pricing snapshot](PRICING.md) for the rates and assumptions.
 
 ### Duplicates
 
@@ -123,6 +124,7 @@ It only opens session logs inside those folders (`*.jsonl` for Claude Code, `rol
 - Newer Codex logs write one usage record per model response with a response ID. ai-wrap counts each ID once.
 - Older Codex logs only write running totals. ai-wrap counts the increase over the previous total in the same file, skips repeated totals and falls back to the record's own usage after a reset.
 - Codex subagent logs start with a copy of the parent's history. ai-wrap skips that copy.
+- Antigravity writes the same step metadata to `transcript.jsonl` and `transcript_full.jsonl`. ai-wrap reads one, and counts each step once per conversation and step index. Copies of one step that disagree are left out and reported.
 - A log that shows up in two folders (a backup, say) is read twice, but its records count once.
 
 ### Dates and coverage
@@ -144,8 +146,9 @@ Your totals can be very different from someone else's, or from a tool that price
 | --- | --- | --- |
 | Claude Code | `projects/<project>/<session>.jsonl` and `<session>/subagents/agent-*.jsonl` | `assistant` records with `message.usage` (`input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`) |
 | Codex | `sessions/YYYY/MM/DD/rollout-*.jsonl[.zst\|.gz]`, `archived_sessions/` | `token_usage_record` (per response) and `event_msg` `token_count` (running totals), `session_meta` for starts |
+| Antigravity CLI | `brain/<conversation>/.system_generated/logs/transcript.jsonl` | Completed MODEL `PLANNER_RESPONSE` steps (`input_tokens`, `output_tokens`, `cache_read_tokens`, `model`, `created_at`, tool call names), a completed explicit `USER_INPUT` at step 0 for starts |
 
-Claude Code and Codex don't document these files, and they change between releases. I checked them against Claude Code 2.1 and Codex 0.63 to 0.171. Records that don't have these fields are skipped, and very old Codex logs without usage records count as files without usage. A broken line is skipped and counted; an unfinished last line (a log still being written) is counted separately. Some Node releases decode only the first frame of a concatenated Zstandard backup; ai-wrap reports incomplete reads when it detects unread compressed data. For such a backup, use a runtime that supports all frames or decompress it to JSONL first. Ordinary single-frame Codex logs and gzip logs do not have this limitation.
+None of these tools documents its log files, and the formats change between releases. I checked them against Claude Code 2.1, Codex 0.63 to 0.171 and Antigravity CLI 1.5.30 (one-turn sessions only; resumed, forked or interrupted Antigravity sessions and the desktop and IDE apps are untested). A step missing its time or a token count is reported as incomplete, and its missing values are not counted as zero. Records that don't have these fields are skipped, and very old Codex logs without usage records count as files without usage. A broken line is skipped and counted; an unfinished last line (a log still being written) is counted separately. Some Node releases decode only the first frame of a concatenated Zstandard backup; ai-wrap reports incomplete reads when it detects unread compressed data. For such a backup, use a runtime that supports all frames or decompress it to JSONL first. Ordinary single-frame Codex logs and gzip logs do not have this limitation.
 
 ## Fonts and licenses
 

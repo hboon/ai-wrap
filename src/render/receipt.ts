@@ -205,7 +205,7 @@ export class ReceiptRenderer {
   }
 
   // Fit all values at one size, including the widest intermediate video frame.
-  private fitCounters(available: number, titleSize: number, titleTracking: number, valueTracking: number) {
+  private fitCounters(available: number, titleSize: number, titleTracking: number, valueTracking: number, maxSize: number) {
     if (this.counterLayout) return this.counterLayout
     const progress = [0, 1]
     for (let frame = Math.ceil(counterStart * FPS); frame < (counterStart + counterLength) * FPS; frame++) {
@@ -213,7 +213,7 @@ export class ReceiptRenderer {
     }
     const values = this.metrics.map((metric) => [...new Set(progress.map(metric.value))])
     const minWidths = this.metrics.map(({ title }) => this.art.width(title, titleSize, mono, titleTracking) + 8)
-    for (let size = 126; size > 0; size--) {
+    for (let size = maxSize; size > 0; size--) {
       let widths = values.map((frames, i) => Math.max(minWidths[i], 8 + Math.max(...frames.map((value) => this.art.width(value, size, display, valueTracking)))))
       if (widths.length === 2) widths = widths.map(() => Math.max(...widths))
       const spare = available - widths.reduce((sum, width) => sum + width, 0)
@@ -261,7 +261,12 @@ export class ReceiptRenderer {
     const titleSize = priced ? 19 : 23
     const titleTracking = priced ? 1 : 2
     const valueTracking = priced ? 0 : -2
-    const { size, widths } = this.fitCounters(width - gap * (this.metrics.length - 1), titleSize, titleTracking, valueTracking)
+    // Rows under a value end above the estimate note (priced) or the rule. Two rows always fit at 126.
+    const rowsBottom = y + (priced ? 247 : 290)
+    const fullStep = priced ? 26 : 34
+    const rows = Math.max(...this.metrics.map(({ lines }) => lines.length))
+    const maxSize = rows > 2 ? Math.min(126, Math.floor((rowsBottom - y - 28 - 14 - rows * (priced ? 24 : fullStep)) / (display.lineHeight * 0.92))) : 126
+    const { size, widths } = this.fitCounters(width - gap * (this.metrics.length - 1), titleSize, titleTracking, valueTracking, maxSize)
     let left = x
     this.metrics.forEach(({ title, value, lines }, i) => {
       const column = widths[i]
@@ -269,10 +274,15 @@ export class ReceiptRenderer {
       const box = a.label(value(p), left + 2, y + 28, size, ink, { face: display, tracking: valueTracking })
       const subTop = y + 28 + box.height * 0.92
       a.line(left + 2, subTop, left + column, subTop, ink, { opacity: 0.5 })
+      let rowStep = fullStep
+      let preferred = priced ? 19 : 23
+      if (lines.length > 2) {
+        rowStep = Math.min(rowStep, (rowsBottom - subTop - 14) / lines.length)
+        preferred = Math.min(preferred, Math.floor(rowStep / mono.lineHeight))
+      }
       lines.forEach((line, row) => {
-        const preferred = priced ? 19 : 23
         const fitted = Math.min(preferred, Math.floor(preferred * (column - 4) / a.width(line, preferred)))
-        a.label(line, left + 2, subTop + 14 + row * (priced ? 26 : 34), fitted, ink, { opacity: ease(p * 3 - 2) })
+        a.label(line, left + 2, subTop + 14 + row * rowStep, fitted, ink, { opacity: ease(p * 3 - 2) })
       })
       left += column + gap
     })

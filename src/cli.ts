@@ -11,15 +11,16 @@ import { pricingLines } from "./pricing.ts"
 import { discoverRoots, expandHome, tildify, type Provider } from "./roots.ts"
 import { scan } from "./scan.ts"
 import { shareText } from "./share.ts"
-import { publicSummary, type Summary } from "./summary.ts"
+import { PROVIDER_NAMES, publicSummary, type Summary } from "./summary.ts"
 import { isValidTimeZone, localParts, proseDate, systemTimeZone, yearPeriod } from "./time.ts"
 
-const HELP = `ai-wrap: a 15-second portrait recap of your Claude Code and Codex usage
+const HELP = `ai-wrap: a 15-second portrait recap of your Claude Code, Codex and Antigravity usage
 
 Usage:
   ai-wrap [options]
 
-Reads the usage logs Claude Code and Codex keep on this machine, then writes
+Reads the usage logs Claude Code, Codex and the Antigravity CLI keep on this
+machine, then writes
 ai-wrap-<year>.mp4 (1080x1920, 15 s, silent), ai-wrap-<year>.png (poster) and
 ai-wrap-<year>.txt (share text) into the current directory. Existing files are
 never replaced: a -2, -3, ... suffix is added instead. Nothing leaves your machine.
@@ -40,9 +41,13 @@ Options:
                           or its projects/ folder. Repeatable.
       --codex-root <dir>  Extra Codex folder: a Codex home (like ~/.codex) or a
                           sessions folder. Repeatable.
-      --no-default-roots  Only read folders given with --claude-root/--codex-root
+      --antigravity-root <dir>
+                          Extra Antigravity CLI folder: a CLI data dir (like
+                          ~/.gemini/antigravity-cli) or its brain/ folder. Repeatable.
+      --no-default-roots  Only read folders given with the --*-root options
       --no-claude         Skip Claude Code
       --no-codex          Skip Codex
+      --no-antigravity    Skip Antigravity
   -n, --dry-run           Scan and print the summary; write no files
       --json              Print the summary as JSON on stdout
       --no-video          Write the poster and share text only
@@ -55,7 +60,8 @@ Options:
       --version           Print the version
 
 Default folders: $CLAUDE_CONFIG_DIR, ~/.claude, ~/.config/claude (Claude Code);
-$CODEX_HOME, ~/.codex (Codex). Only session logs inside them are read.
+$CODEX_HOME, ~/.codex (Codex); ~/.gemini/antigravity-cli (Antigravity). Only
+session logs inside them are read.
 
 Exit codes: 0 done, 1 failed, 2 bad usage, 3 poster and text written but no
 video (FFmpeg with libx264 missing or the encode failed).
@@ -79,9 +85,11 @@ function parse(argv: string[]) {
         tz: { type: "string" },
         "claude-root": { type: "string", multiple: true },
         "codex-root": { type: "string", multiple: true },
+        "antigravity-root": { type: "string", multiple: true },
         "no-default-roots": { type: "boolean" },
         "no-claude": { type: "boolean" },
         "no-codex": { type: "boolean" },
+        "no-antigravity": { type: "boolean" },
         "dry-run": { type: "boolean", short: "n" },
         json: { type: "boolean" },
         "no-video": { type: "boolean" },
@@ -120,6 +128,8 @@ function summaryLines(summary: Summary): string[] {
         s.lines.oversized && `${grouped(s.lines.oversized)} oversized lines`,
         s.unreadableFiles && `${grouped(s.unreadableFiles)} files failed to read`,
         s.unidentifiedRecords && `${grouped(s.unidentifiedRecords)} usage records without a message ID`,
+        s.incompleteRecords && `${grouped(s.incompleteRecords)} incomplete usage records (no time, token count or completion)`,
+        s.conflictingRecords && `${grouped(s.conflictingRecords)} usage records with conflicting copies`,
         s.unsupportedFiles && `${grouped(s.unsupportedFiles)} compressed files skipped (needs Node 22.15+ for .zst)`,
       ].filter(Boolean)
       lines.push(`  ${p.name.padEnd(12)} ${dates}; ${grouped(s.files)} files, ${grouped(s.filesWithUsage)} with usage${skipped.length ? `; skipped ${skipped.join(", ")}` : ""}`)
@@ -158,14 +168,16 @@ async function main(argv: string[]): Promise<number> {
     year = Number(values.year)
     if (year > currentYear) throw new UsageError(`${year} has not started yet in ${timeZone}`)
   }
-  if (values.demo && (values["claude-root"] || values["codex-root"] || values.year)) throw new UsageError("--demo uses built-in sample numbers; it cannot be combined with --year or log folders")
+  const explicitRoots = values["claude-root"] || values["codex-root"] || values["antigravity-root"]
+  if (values.demo && (explicitRoots || values.year)) throw new UsageError("--demo uses built-in sample numbers; it cannot be combined with --year or log folders")
 
   const providers: Provider[] = []
   if (!values["no-claude"]) providers.push("claude")
   if (!values["no-codex"]) providers.push("codex")
-  if (providers.length === 0) throw new UsageError("--no-claude and --no-codex leave nothing to read")
-  if (values["no-default-roots"] && !values["claude-root"] && !values["codex-root"] && !values.demo) {
-    throw new UsageError("--no-default-roots needs at least one --claude-root or --codex-root")
+  if (!values["no-antigravity"]) providers.push("antigravity")
+  if (providers.length === 0) throw new UsageError("--no-claude, --no-codex and --no-antigravity leave nothing to read")
+  if (values["no-default-roots"] && !explicitRoots && !values.demo) {
+    throw new UsageError("--no-default-roots needs at least one --claude-root, --codex-root or --antigravity-root")
   }
 
   const outputDir = resolve(process.cwd(), expandHome(values.output ?? ".", home))
@@ -179,6 +191,7 @@ async function main(argv: string[]): Promise<number> {
       env: process.env,
       claudeRoots: values["claude-root"] ?? [],
       codexRoots: values["codex-root"] ?? [],
+      antigravityRoots: values["antigravity-root"] ?? [],
       useDefaults: !values["no-default-roots"],
       providers,
     })
@@ -192,11 +205,11 @@ async function main(argv: string[]): Promise<number> {
     }
     for (const root of roots) {
       const via = root.realPath !== resolve(root.path) ? ` (link to ${tildify(root.realPath, home)})` : ""
-      say(`  ${root.provider === "claude" ? "Claude Code" : "Codex      "}  ${tildify(root.path, home)}${via}  [${root.origin}]`)
+      say(`  ${PROVIDER_NAMES[root.provider].padEnd(11)}  ${tildify(root.path, home)}${via}  [${root.origin}]`)
     }
     if (roots.length === 0) {
       say("  (no log folders found)")
-      process.stderr.write("No Claude Code or Codex log folders found. Point to one with --claude-root or --codex-root.\n")
+      process.stderr.write("No Claude Code, Codex or Antigravity log folders found. Point to one with --claude-root, --codex-root or --antigravity-root.\n")
       return 1
     }
     if (!zstdSupported() && providers.includes("codex")) say("  Note: this Node has no zstd support, so compressed Codex logs (.jsonl.zst) will be skipped. Use Node 22.15 or newer.")
@@ -208,7 +221,7 @@ async function main(argv: string[]): Promise<number> {
       const now = Date.now()
       if (now - lastDraw < 100 && progress.done !== progress.total) return
       lastDraw = now
-      process.stderr.write(`\r  ${progress.provider === "claude" ? "Claude Code" : "Codex"} logs ${grouped(progress.done)}/${grouped(progress.total)}\x1b[K`)
+      process.stderr.write(`\r  ${PROVIDER_NAMES[progress.provider]} logs ${grouped(progress.done)}/${grouped(progress.total)}\x1b[K`)
     })
     if (showProgress) process.stderr.write("\r\x1b[K")
     summary = result.summary
@@ -225,7 +238,7 @@ async function main(argv: string[]): Promise<number> {
   if (values.json) process.stdout.write(`${JSON.stringify(publicSummary(summary), null, 2)}\n`)
 
   if (summary.sessions === 0 && summary.totalTokens === 0) {
-    process.stderr.write(`No Claude Code or Codex usage found for ${year}. Check the folders above, or add one with --claude-root or --codex-root.\n`)
+    process.stderr.write(`No Claude Code, Codex or Antigravity usage found for ${year}. Check the folders above, or add one with --claude-root, --codex-root or --antigravity-root.\n`)
     return 1
   }
   if (values["dry-run"]) {

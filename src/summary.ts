@@ -5,7 +5,7 @@ import { summarizePricing, type PricingSummary } from "./pricing.ts"
 
 export const SUMMARY_SCHEMA = "ai-wrap.summary/1"
 
-export const PROVIDER_NAMES: Record<Provider, string> = { claude: "Claude Code", codex: "Codex" }
+export const PROVIDER_NAMES: Record<Provider, string> = { claude: "Claude Code", codex: "Codex", antigravity: "Antigravity" }
 
 export interface ProviderSummary {
   provider: Provider
@@ -16,7 +16,10 @@ export interface ProviderSummary {
   output: number
   cacheRead: number
   cacheKnownInput: number
-  reasoning: number
+  /** Reported reasoning tokens (part of output), or null when the logs do not record them. */
+  reasoning: number | null
+  /** Deduplicated model tool-call requests, or null when this source's adapter does not read them. */
+  toolRequests: number | null
   /** First and last local dates with a usage record or session start in the period. */
   firstDate: string | null
   lastDate: string | null
@@ -116,7 +119,8 @@ export function buildSummary(inputs: ProviderInput[], period: Period, nowMs: num
       output: result.tokens.output,
       cacheRead: result.tokens.cacheRead,
       cacheKnownInput: result.tokens.cacheKnownInput,
-      reasoning: result.tokens.reasoning,
+      reasoning: result.reasoningReported === false ? null : result.tokens.reasoning,
+      toolRequests: result.toolRequests ?? null,
       firstDate: first,
       lastDate: last,
       partial: false,
@@ -141,6 +145,12 @@ export function buildSummary(inputs: ProviderInput[], period: Period, nowMs: num
   const claude = providers.find((p) => p.provider === "claude" && p.firstDate !== null)
   if (claude && period.yearToDate && today - dayIndex(claude.firstDate!) <= RETENTION_HINT_DAYS) {
     notes.push("Claude Code removes local transcripts after 30 days by default (the cleanupPeriodDays setting), so older Claude Code sessions may be missing.")
+  }
+
+  const antigravity = providers.find((p) => p.provider === "antigravity" && (p.input > 0 || p.output > 0))
+  if (antigravity) {
+    notes.push("Antigravity input includes cache reads, which its CLI reports beside input, so totals are higher than the CLI's own. Its saved logs do not record thinking tokens.")
+    if (antigravity.pricing.unpricedRecords > 0) notes.push("Antigravity logs name models with a thinking level (like gemini-4-hydrogen-low) that has no published API rate, so that usage is counted but not priced. Antigravity plans include usage in a quota; no money is implied.")
   }
 
   const sum = (pick: (p: ProviderSummary) => number) => providers.reduce((total, p) => total + pick(p), 0)
@@ -191,6 +201,8 @@ export function publicSummary(summary: Summary) {
       unreadableFiles: stats.unreadableFiles,
       unsupportedFiles: stats.unsupportedFiles,
       duplicateRecords: stats.duplicateRecords,
+      incompleteRecords: stats.incompleteRecords,
+      conflictingRecords: stats.conflictingRecords,
     })),
   }
 }

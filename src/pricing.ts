@@ -1,6 +1,6 @@
 import { grouped } from "./format.ts"
 import { num, obj, str } from "./lines.ts"
-import { claudeRates, codexRates } from "./rates.ts"
+import { antigravityRates, claudeRates, codexRates } from "./rates.ts"
 
 export const PRICE_AS_OF = "2026-12-12"
 
@@ -110,6 +110,14 @@ export function codexPrice(
     assumedThirtyMinuteWrite: writes > 0 && longWrite === undefined && rates.shortWrite !== rates.input,
     unknownCodexWrites: write === undefined && input > reads && rates.shortWrite !== rates.input,
   }
+}
+
+/** Antigravity reports uncached input and cache reads separately. Only exact published model IDs are priced. */
+export function antigravityPrice(model: string | undefined, input: number | undefined, output: number | undefined, read: number | undefined): Quote | undefined {
+  if (!model || input === undefined || output === undefined || read === undefined) return
+  const rates = antigravityRates(model, input + read)
+  if (!rates) return
+  return { picodollars: charge(input, rates.input) + charge(read, rates.read) + charge(output, rates.output) }
 }
 
 export interface PricingSummary extends Omit<PricingTotals, "picodollars"> {

@@ -37,6 +37,10 @@ export interface SourceStats {
   outsidePeriodRecords: number
   replayedRecords: number
   unidentifiedRecords: number
+  /** Usage records missing a timestamp or a token count; their unknown values are not counted as zero. */
+  incompleteRecords: number
+  /** Copies of one record that disagree; none of them is counted. */
+  conflictingRecords: number
 }
 
 export function emptySourceStats(): SourceStats {
@@ -52,6 +56,8 @@ export function emptySourceStats(): SourceStats {
     outsidePeriodRecords: 0,
     replayedRecords: 0,
     unidentifiedRecords: 0,
+    incompleteRecords: 0,
+    conflictingRecords: 0,
   }
 }
 
@@ -71,6 +77,10 @@ export interface ProviderResult {
   lastUsageMs: number | null
   sessionStarts: number[]
   stats: SourceStats
+  /** False when the logs never record reasoning tokens, so the count is unknown rather than zero. */
+  reasoningReported?: boolean
+  /** Deduplicated tool calls requested by the model, for sources whose logs list them. */
+  toolRequests?: number
 }
 
 export interface Adapter {

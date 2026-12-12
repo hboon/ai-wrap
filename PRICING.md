@@ -51,10 +51,25 @@ charges, savings, credits and non-token fees.
   and [Fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode)
   describe the usage fields and rate multipliers.
 
+- Antigravity has no embedded rates. [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing)
+  lists `gemini-4-hydrogen`, but Antigravity logs record names with a thinking
+  level, such as `gemini-4-hydrogen-low`. No Google document maps those names
+  to an API model ID, so ai-wrap does not price them. Antigravity's
+  [plans](https://antigravity.google/docs/plans/?app=antigravity) include
+  usage in a quota, and nothing in the logs says what, if anything, was paid.
+
 The pinned [MIT-licensed ccusage source](https://github.com/ccusage/ccusage/tree/997ad7f90189867d9f218aa0e7401586e3b9fde8)
 helped verify how older Codex logs carry model context. The embedded table
 contains selected factual provider rates and their exact IDs. No third-party
 code, datasets, or heuristics are bundled. Runtime never fetches rates.
+
+ccusage at [ec5196c](https://github.com/ccusage/ccusage/tree/ec5196c0a7ec35f40584dc910a2d6dcac0ee40b0)
+also reads Antigravity, from its conversation databases rather than these
+transcripts. It also keeps cache reads separate from uncached input, as
+ai-wrap does. Its pricing differs on purpose: it can fetch LiteLLM and
+models.dev rates at runtime, and it matches model names loosely, ignoring
+effort suffixes such as `-low`. ai-wrap prices only exact IDs from first-party
+pages, embedded offline.
 
 ## How ai-wrap prices a record
 
@@ -62,6 +77,9 @@ code, datasets, or heuristics are bundled. Runtime never fetches rates.
   write split distinguishes 5-minute and 1-hour writes. When a nonzero write
   count has no split, ai-wrap uses the default 5-minute rate and reports the
   assumption. An inconsistent split leaves the response unpriced.
+- Antigravity reports uncached input, cache reads and output separately; its
+  saved logs have no cache write or thinking counts. Only exact logged model IDs
+  with a first-party rate would be priced, and there are none today.
 - Codex reports total input, with reads and paid writes as subsets. Reasoning
   is already part of output and is charged once at the output rate. For models
   with paid writes, ai-wrap uses the default 30-minute rate if there is no

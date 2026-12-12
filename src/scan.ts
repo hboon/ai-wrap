@@ -1,3 +1,4 @@
+import { antigravityAdapter } from "./antigravity.ts"
 import { claudeAdapter } from "./claude.ts"
 import { codexAdapter } from "./codex.ts"
 import { dedupeFiles, listLogFiles, type LogFile, type Provider, type ResolvedRoot } from "./roots.ts"
@@ -32,7 +33,7 @@ export async function scan(roots: ResolvedRoot[], providers: Provider[], period:
       listed.push(...files)
     }
     const { files } = dedupeFiles(listed)
-    const adapter = provider === "claude" ? claudeAdapter(period) : codexAdapter(period)
+    const adapter = provider === "claude" ? claudeAdapter(period) : provider === "codex" ? codexAdapter(period) : antigravityAdapter(period)
     let next = 0
     let done = 0
     const worker = async () => {

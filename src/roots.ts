@@ -1,7 +1,7 @@
 import { lstat, readdir, realpath, stat } from "node:fs/promises"
 import { basename, isAbsolute, join, relative, sep } from "node:path"
 
-export type Provider = "claude" | "codex"
+export type Provider = "claude" | "codex" | "antigravity"
 
 export interface RootCandidate {
   provider: Provider
@@ -26,6 +26,7 @@ export interface DiscoveryOptions {
   env: Record<string, string | undefined>
   claudeRoots: string[]
   codexRoots: string[]
+  antigravityRoots?: string[]
   useDefaults: boolean
   providers: Provider[]
 }
@@ -69,6 +70,7 @@ async function defaultCandidates(home: string, env: Record<string, string | unde
     { provider: "claude", path: join(xdg, "claude"), origin: "default", explicit: false },
     ...(await envPaths(providers.includes("codex") ? env.CODEX_HOME : undefined, home)).map((path) => ({ provider: "codex" as const, path, origin: "CODEX_HOME", explicit: false })),
     { provider: "codex", path: join(home, ".codex"), origin: "default", explicit: false },
+    { provider: "antigravity", path: join(home, ".gemini", "antigravity-cli"), origin: "default", explicit: false },
   ]
 }
 
@@ -86,6 +88,11 @@ async function isPlainDir(path: string): Promise<boolean> {
  * is treated as the log folder itself (for example a copied `projects` or `sessions` folder).
  */
 async function logDirsFor(provider: Provider, dir: string, explicit: boolean): Promise<string[]> {
+  if (provider === "antigravity") {
+    if (basename(dir) === "brain") return [dir]
+    const brain = join(dir, "brain")
+    return (await isPlainDir(brain)) ? [brain] : explicit ? [dir] : []
+  }
   const nested = provider === "claude" ? (basename(dir) === "projects" ? [] : [join(dir, "projects")]) : [join(dir, "sessions"), join(dir, "archived_sessions")]
   const present: string[] = []
   for (const path of nested) if (await isPlainDir(path)) present.push(path)
@@ -99,6 +106,7 @@ export async function discoverRoots(options: DiscoveryOptions): Promise<{ roots:
   if (options.useDefaults) candidates.push(...await defaultCandidates(options.home, options.env, options.providers))
   for (const path of options.claudeRoots) candidates.push({ provider: "claude", path: expandHome(path, options.home), origin: "--claude-root", explicit: true })
   for (const path of options.codexRoots) candidates.push({ provider: "codex", path: expandHome(path, options.home), origin: "--codex-root", explicit: true })
+  for (const path of options.antigravityRoots ?? []) candidates.push({ provider: "antigravity", path: expandHome(path, options.home), origin: "--antigravity-root", explicit: true })
 
   const roots: ResolvedRoot[] = []
   const problems: RootProblem[] = []
@@ -119,7 +127,7 @@ export async function discoverRoots(options: DiscoveryOptions): Promise<{ roots:
     }
     const logDirs = await logDirsFor(candidate.provider, real, candidate.explicit)
     if (logDirs.length === 0) {
-      problems.push({ candidate, reason: candidate.provider === "claude" ? "no projects folder" : "no sessions folder" })
+      problems.push({ candidate, reason: candidate.provider === "claude" ? "no projects folder" : candidate.provider === "codex" ? "no sessions folder" : "no brain folder" })
       continue
     }
     const key = `${candidate.provider}:${logDirs.join("|")}`
@@ -150,6 +158,8 @@ export function fileIdentity(info: { dev?: bigint; ino?: bigint }): string | nul
 
 const CLAUDE_FILE = /\.jsonl$/
 const CODEX_FILE = /^rollout-.+\.jsonl(\.zst|\.gz)?$/
+const ANTIGRAVITY_FILE = /^transcript(_full)?\.jsonl$/
+const PATTERNS: Record<Provider, RegExp> = { claude: CLAUDE_FILE, codex: CODEX_FILE, antigravity: ANTIGRAVITY_FILE }
 
 /**
  * Lists log files without following symlinks below the selected root, so a link cannot pull in files
@@ -158,7 +168,7 @@ const CODEX_FILE = /^rollout-.+\.jsonl(\.zst|\.gz)?$/
 export async function listLogFiles(root: ResolvedRoot, maxDepth = 5): Promise<{ files: LogFile[]; skipped: number }> {
   const files: LogFile[] = []
   let skipped = 0
-  const pattern = root.provider === "claude" ? CLAUDE_FILE : CODEX_FILE
+  const pattern = PATTERNS[root.provider]
   async function walk(dir: string, depth: number) {
     let entries
     try {
@@ -167,7 +177,10 @@ export async function listLogFiles(root: ResolvedRoot, maxDepth = 5): Promise<{ 
       skipped++
       return
     }
+    // Antigravity writes the same step metadata to both transcripts; read one per conversation.
+    const preferred = root.provider === "antigravity" && entries.some((entry) => entry.isFile() && entry.name === "transcript.jsonl")
     for (const entry of entries) {
+      if (preferred && entry.name === "transcript_full.jsonl") continue
       const path = join(dir, entry.name)
       if (entry.isDirectory()) {
         if (depth < maxDepth) await walk(path, depth + 1)

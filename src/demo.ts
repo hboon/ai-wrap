@@ -18,7 +18,7 @@ export function demoSummary(): Summary {
       : codexPrice("gpt-5.4", p.input / records, p.output / records, p.cacheRead / records, "standard", 0)
     const pricing = emptyPricing()
     for (let i = 0; i < records; i++) recordPrice(pricing, (p.input + p.output) / records, quote)
-    return { ...p, pricing, cacheKnownInput: p.input, reasoning: 0, firstDate: "2026-01-01", lastDate: "2026-12-08", partial: false, stats: emptySourceStats() }
+    return { ...p, pricing, cacheKnownInput: p.input, reasoning: 0, toolRequests: null, firstDate: "2026-01-01", lastDate: "2026-12-08", partial: false, stats: emptySourceStats() }
   })
   const hours = [30, 21, 9, 8, 8, 11, 22, 29, 43, 50, 41, 36, 34, 33, 35, 41, 54, 58, 65, 74, 82, 88, 184, 128]
   const input = 100_000_000

@@ -85,3 +85,14 @@ test("the branded QR decodes to the marketing URL from the whole poster at full 
     expect(decoded?.data).toBe("https://getlinkbunny.com/ai-wrap?utm_source=ai-wrap&utm_medium=qr")
   }
 })
+
+test("three tools are named on the receipt and in the share text, and the poster renders", () => {
+  const sample = demoSummary()
+  const antigravity = { ...sample.providers[1], provider: "antigravity" as const, name: "Antigravity", sessions: 3, reasoning: null, toolRequests: 3 }
+  const summary = { ...sample, sessions: sample.sessions + 3, providers: [...sample.providers, antigravity] }
+  const receipt = receiptText(summary)
+  expect(receipt.intro).toBe("CLAUDE CODE + CODEX + ANTIGRAVITY")
+  expect(receipt.sessionLines).toEqual(["726 CLAUDE CODE", "458 CODEX", "3 ANTIGRAVITY"])
+  expect(shareText(summary)).toContain("(726 Claude Code, 458 Codex, 3 Antigravity)")
+  for (const pricing of [summary.pricing, null]) expect(new ReceiptRenderer({ ...summary, pricing }).png(POSTER_TIME).length).toBeGreaterThan(0)
+})

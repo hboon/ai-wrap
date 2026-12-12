@@ -1,0 +1,2 @@
+{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-12-12T09:56:58Z"}
+{"step_index":1,"input_tokens":10457,"output_tokens":69,"cache_read_tokens":0,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-12T09:56:58Z","model":"gemini-4-hydrogen-low"}

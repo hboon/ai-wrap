@@ -113,6 +113,39 @@ describe("cli", () => {
     for (const leak of [SECRET, SECRET_PATH, "secret-project", "session-1", "thread-1", "msg_1", home, JSON.stringify(home).slice(1, -1)]) expect(first.stdout).not.toContain(leak)
   }, 120_000)
 
+  test("Antigravity logs join the default scan, and can be skipped or pointed at explicitly", () => {
+    const home = fakeHome()
+    const cwd = tempDir("ai-wrap-cwd-")
+    const logs = join(home, ".gemini", "antigravity-cli", "brain", "conversation-secret", ".system_generated", "logs")
+    const rows = [
+      { step_index: 0, source: "USER_EXPLICIT", type: "USER_INPUT", status: "DONE", created_at: at("01-04"), content: SECRET },
+      { step_index: 1, source: "MODEL", type: "PLANNER_RESPONSE", status: "DONE", created_at: at("01-04", "10:00:01"), model: "gemini-4-hydrogen-low", input_tokens: 2_000, output_tokens: 100, cache_read_tokens: 8_000, tool_calls: [{ name: "read_file", args: { path: SECRET_PATH } }] },
+    ]
+    writeJSONL(join(logs, "transcript.jsonl"), rows)
+    writeJSONL(join(logs, "transcript_full.jsonl"), rows)
+    const all = run(["--dry-run", "--json"], { cwd, home })
+    expect(all.code).toBe(0)
+    const summary = JSON.parse(all.stdout)
+    expect(summary.providers.map((p: { name: string }) => p.name)).toEqual(["Claude Code", "Codex", "Antigravity"])
+    expect(summary.providers[2]).toMatchObject({ sessions: 1, input: 10_000, output: 100, cacheRead: 8_000, reasoning: null, toolRequests: 1, files: 1, duplicateRecords: 0 })
+    expect(summary.providers[2].pricing).toMatchObject({ amountUSD: null, unpricedRecords: 1 })
+    expect(summary.totalTokens).toBe(10_000 + 200 + 5_000 + 300 + 10_100)
+    expect(all.stderr).toContain("Antigravity  ~")
+    expect(all.stderr).toContain("counted but not priced")
+    for (const leak of [SECRET, SECRET_PATH, "conversation-secret", "read_file"]) expect(all.stdout + all.stderr).not.toContain(leak)
+
+    const skipped = JSON.parse(run(["--dry-run", "--json", "--no-antigravity"], { cwd, home }).stdout)
+    expect(skipped.providers.map((p: { name: string }) => p.name)).toEqual(["Claude Code", "Codex"])
+    expect(summary.pricing.unpricedRecords).toBe(skipped.pricing.unpricedRecords + 1)
+    expect(summary.pricing.amountUSD).toBe(skipped.pricing.amountUSD)
+    const only = run(["--dry-run", "--json", "--no-default-roots", "--antigravity-root", join(home, ".gemini", "antigravity-cli")], { cwd, home })
+    expect(JSON.parse(only.stdout).totalTokens).toBe(10_100)
+    const missing = run(["--antigravity-root", join(home, "nope")], { cwd, home })
+    expect(missing.code).toBe(2)
+    expect(missing.stderr).toContain("--antigravity-root")
+    expect(run(["--no-claude", "--no-codex", "--no-antigravity"], { cwd, home }).code).toBe(2)
+  })
+
   test("--output, --dry-run and a missing FFmpeg", () => {
     const home = fakeHome()
     const cwd = tempDir("ai-wrap-cwd-")
@@ -146,7 +179,7 @@ describe("cli", () => {
     mkdirSync(join(home, "linked-root-parent"))
     symlinkSync(extra, join(home, "linked-root-parent", "work-link"), "junction")
 
-    const result = run(["--json", "--dry-run", "--no-codex", "--claude-root", extra, "--claude-root", join(extra, "projects"), "--claude-root", join(home, "linked-root-parent", "work-link")], { cwd, home })
+    const result = run(["--json", "--dry-run", "--no-codex", "--no-antigravity", "--claude-root", extra, "--claude-root", join(extra, "projects"), "--claude-root", join(home, "linked-root-parent", "work-link")], { cwd, home })
     expect(result.code).toBe(0)
     const summary = JSON.parse(result.stdout)
     expect(summary.providers).toHaveLength(1)
