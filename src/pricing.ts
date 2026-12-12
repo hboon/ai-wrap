@@ -2,7 +2,7 @@ import { grouped } from "./format.ts"
 import { num, obj, str } from "./lines.ts"
 import { claudeRates, codexRates } from "./rates.ts"
 
-export const PRICE_AS_OF = "2026-12-10"
+export const PRICE_AS_OF = "2026-12-12"
 
 interface Quote {
   picodollars: bigint

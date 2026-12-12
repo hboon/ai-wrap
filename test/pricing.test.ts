@@ -173,3 +173,30 @@ test("a Claude cache write split stays attached to its reported total", async ()
     amountUSD: "1.00", assumedFiveMinuteWriteRecords: 1, pricedTokens: 200_000, unpricedTokens: 100_000,
   })
 })
+
+test("Codex GPT-6.3 Astra uses its exact published rates and tiers, with no alias or Ultrafast", async () => {
+  // Uncached 100 × $8, reads 600 × $0.40, 30-minute writes 200 × $10, 12-hour writes 100 × $20, output 200 × $40.
+  expect(codexPrice("gpt-6.3-astra", 1_000, 200, 600, "standard", 300, 100)?.picodollars).toBe(13_040_000_000n)
+  expect(codexPrice("gpt-6.3-astra", 1_000, 200, 600, "fast", 300, 100)?.picodollars).toBe(26_080_000_000n)
+  expect(codexPrice("gpt-6.3-astra", 1_000, 200, 600, "batch", 300, 100)?.picodollars).toBe(6_520_000_000n)
+  // Above 272K the whole request takes the long-context rates ($16 / $60 / $0.80).
+  expect(codexPrice("gpt-6.3-astra", 272_001, 10, 271_900, undefined, 0))
+    .toMatchObject({ picodollars: 219_736_000_000n, assumedStandardTier: true })
+  for (const tier of ["ultrafast", "flex"]) expect(codexPrice("gpt-6.3-astra", 1_000, 200, 600, tier, 0)).toBeUndefined()
+  for (const model of ["gpt-6.3", "openai.gpt-6.3-astra", "gpt-6.3-astra-healthcare", "GPT-6.3-Astra"]) {
+    expect(codexPrice(model, 1_000, 200, 600, "standard", 0)).toBeUndefined()
+  }
+
+  const file = join(tempDir(), "rollout-astra.jsonl")
+  const timestamp = "2026-12-12T10:00:00Z"
+  writeJSONL(file, [
+    { type: "turn_context", timestamp, payload: { turn_id: "turn", model: "gpt-6.3-astra", service_tier: "priority" } },
+    { type: "token_usage_record", timestamp, payload: { turn_id: "turn", response_id: "astra", usage: {
+      input_tokens: 1_000, cached_input_tokens: 600, cache_write_input_tokens: 300, output_tokens: 200, reasoning_output_tokens: 150,
+      input_tokens_details: { cache_write_tokens: 300, cache_write_tokens_details: { ttl_30m_tokens: 200, ttl_12h_tokens: 100 } },
+    } } },
+  ])
+  const adapter = codexAdapter(yearPeriod(2026, "UTC", Date.parse("2027-01-01T00:00:00Z")))
+  await adapter.readFile(file, statSync(file).size)
+  expect(summarizePricing([adapter.summarize().pricing])).toMatchObject({ amountUSD: "0.03", pricedRecords: 1, unpricedRecords: 0, asOf: "2026-12-12" })
+})

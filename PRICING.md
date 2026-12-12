@@ -1,8 +1,13 @@
 # Embedded API rates
 
-The snapshot is dated **2026-12-10**. It values recorded token usage at the
+The snapshot is dated **2026-12-12**. It values recorded token usage at the
 first-party API rates published on that date, including published promotional
-rates in effect on that date. All years use this same snapshot. The figure is a
+rates in effect on that date. The table was first taken on 2026-12-10. On
+2026-12-12 every OpenAI and Claude entry was rechecked against the pages below
+and still matched, and `gpt-6.3-astra` was added. OpenAI's pricing page no
+longer lists `gpt-5`, `gpt-5-mini` or `gpt-5-nano`; their model pages still
+confirm the Standard rates and Batch support, and their Fast and Flex rates are
+carried over unchanged from the 2026-12-10 listing. All years use this same snapshot. The figure is a
 USD token equivalent. It excludes actual invoices, subscriptions, historical
 charges, savings, credits and non-token fees.
 
@@ -11,6 +16,17 @@ charges, savings, credits and non-token fees.
 - [OpenAI API pricing](https://developers.openai.com/api/docs/pricing.md)
   provides standard, batch, flex and speed rates, including the short and long
   context tables and the December GPT-6.2 Ultrafast promotion.
+- [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra)
+  (checked 2026-12-12, no promotional or effective-date notes) lists the exact
+  ID `gpt-6.3-astra` with the same Standard, long-context, Fast and Batch rates
+  and 30-minute and 12-hour cache writes as GPT-6.2 Astra: $8 input, $0.40
+  cached input and $40 output per million tokens. The model page says it
+  doesn't support Ultrafast and the pricing page says it doesn't support Flex,
+  so those tiers stay unpriced. Codex uses the same slug in
+  its model catalog (`codex-rs/models-manager/models.json` at
+  [openai/codex 640a5d9](https://github.com/openai/codex/blob/640a5d9e2442628656617620ff45059c2c2aacc2/codex-rs/models-manager/models.json)).
+  No `gpt-6.3` alias is documented, and the `-healthcare` variant and the
+  Bedrock `openai.gpt-6.3-astra` ID are not mapped to it.
 - [OpenAI's GPT-5.6 guide](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-5.6)
   confirms the `gpt-5.6` alias for `gpt-5.6-sol`.
 - OpenAI lists the older coding variants on their model pages:

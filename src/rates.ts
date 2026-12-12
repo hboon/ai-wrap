@@ -24,6 +24,8 @@ const gpt56Sol = gptLong([5, 30, 0.5])
 const codex51 = gpt([1.25, 10, 0.125], false)
 const codex52 = gpt([1.75, 14, 0.175], false)
 const codex = new Map<string, CodexRates>([
+  // Same Standard, long-context, Fast and Batch rates as 6.2 Astra; no Ultrafast or Flex.
+  ["gpt-6.3-astra", { ...gptLong([8, 40, 0.4]), flex: false }],
   ["gpt-6.2-astra", { ...gptLong([8, 40, 0.4], 2, true, 3), flex: false }],
   ["gpt-6.2-sol", { ...gptLong([2, 10, 0.1], 2, true, 3), flex: false }],
   ["gpt-6.1-sol", gptLong([2, 10, 0.1], 2, true, 6)],
