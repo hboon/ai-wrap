@@ -1,6 +1,6 @@
 # ai-wrap
 
-Node CLI (TypeScript, ESM) that reads local Claude Code, Codex and Antigravity CLI usage logs and renders a 1080×1920 MP4, PNG poster and share text. Planned for public npm (`npx`/`bunx`) and Homebrew release; not published yet.
+Node CLI (TypeScript, ESM) that reads local Claude Code, Codex and Antigravity CLI usage logs and renders a 1080×1920 MP4, PNG poster and share text. Published on npm as `@hboon/ai-wrap` (`npx`/`bunx`); Homebrew release planned.
 
 ## Commands
 

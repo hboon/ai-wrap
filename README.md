@@ -18,7 +18,7 @@ The branded QR on the poster and video points to `https://getlinkbunny.com/ai-wr
 
 ## Run it
 
-Once published on npm, run ai-wrap in the folder where you want the output files:
+Run ai-wrap in the folder where you want the output files:
 
 ```bash
 npx @hboon/ai-wrap
@@ -48,11 +48,11 @@ In WSL, Linux Node uses the Linux home directory and Linux renderer. Pass explic
 ai-wrap reads logs and renders offline once its dependencies are installed. For offline use with `npx`, first run the same package from the same npm cache while online:
 
 ```bash
-npx --yes --include=optional @hboon/ai-wrap@0.1.0 --version
-npx --offline --yes --include=optional @hboon/ai-wrap@0.1.0
+npx --yes --include=optional @hboon/ai-wrap@0.2.0 --version
+npx --offline --yes --include=optional @hboon/ai-wrap@0.2.0
 ```
 
-The native canvas binary for your platform is an npm optional dependency, so both commands enable optional dependencies. An npm cache that contains the tarball or the canvas JavaScript package alone can still be missing that binary. If a cached run reports `Cannot find native binding`, add `--cache <directory>` before `@hboon/ai-wrap@0.1.0` in both commands, using a new cache directory.
+The native canvas binary for your platform is an npm optional dependency, so both commands enable optional dependencies. An npm cache that contains the tarball or the canvas JavaScript package alone can still be missing that binary. If a cached run reports `Cannot find native binding`, add `--cache <directory>` before `@hboon/ai-wrap@0.2.0` in both commands, using a new cache directory.
 
 ### Run from a checkout or an unpublished package
 
@@ -60,13 +60,13 @@ In a local checkout:
 
 ```bash
 pnpm i
-npm pack                                  # builds dist/ and writes hboon-ai-wrap-0.1.0.tgz
-ai_wrap_tarball="$PWD/hboon-ai-wrap-0.1.0.tgz"
+npm pack                                  # builds dist/ and writes hboon-ai-wrap-0.2.0.tgz
+ai_wrap_tarball="$PWD/hboon-ai-wrap-0.2.0.tgz"
 cd ~/Movies
 npx --yes --include=optional --package "$ai_wrap_tarball" ai-wrap
 ```
 
-Use `bunx --package "$ai_wrap_tarball" ai-wrap` to run the same tarball with Bun. To use the tarball offline, substitute `--package "$ai_wrap_tarball" ai-wrap` for `@hboon/ai-wrap@0.1.0` in both offline setup commands above.
+Use `bunx --package "$ai_wrap_tarball" ai-wrap` to run the same tarball with Bun. To use the tarball offline, substitute `--package "$ai_wrap_tarball" ai-wrap` for `@hboon/ai-wrap@0.2.0` in both offline setup commands above.
 
 From the checkout you can also run `bun src/cli.ts`, or run `bun run build` followed by `node dist/cli.js`. ai-wrap is a CLI, not a library API.
 

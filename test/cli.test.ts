@@ -241,7 +241,7 @@ describe("cli", () => {
     const cli = join(isolated, "src", "cli.ts")
     const options = { cwd, home, cli }
     expect(run(["--help"], options).code).toBe(0)
-    expect(run(["--version"], options).stdout.trim()).toBe("0.1.0")
+    expect(run(["--version"], options).stdout.trim()).toBe("0.2.0")
     const dry = run(["--dry-run", "--json"], options)
     expect(dry.code).toBe(0)
     expect(JSON.parse(dry.stdout).totalTokens).toBe(15_500)

@@ -78,6 +78,17 @@ describe("ai-wrap.com site", () => {
     expect(headers).not.toMatch(/unsafe-|\*\.getclicky|cloudflareinsights/)
   })
 
+  test("supported tools, options and the rate-table date match the CLI", async () => {
+    const { PRICE_AS_OF } = await import("../src/pricing.ts")
+    const date = new Date(`${PRICE_AS_OF}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })
+    expect(html).toContain(`(dated ${date})`)
+    expect(meta("description")).toContain("Claude Code, Codex and Antigravity")
+    for (const option of ["--antigravity-root", "--no-antigravity"]) {
+      expect(html).toContain(option)
+      expect(cliSource).toContain(`"${option.slice(2)}"`)
+    }
+  })
+
   test("title, description and canonical fit the search plan", () => {
     const title = html.match(/<title>([^<]*)<\/title>/)?.[1] ?? ""
     const description = meta("description") ?? ""
