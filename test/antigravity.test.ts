@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { copyFileSync, mkdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { antigravityAdapter, antigravityConversation } from "../src/antigravity.ts"
-import { antigravityPrice, summarizePricing } from "../src/pricing.ts"
+import { antigravityPrice, emptyPricing, pricingLines, recordPrice, summarizePricing } from "../src/pricing.ts"
 import { discoverRoots, listLogFiles } from "../src/roots.ts"
 import { scan } from "../src/scan.ts"
 import { buildSummary, publicSummary } from "../src/summary.ts"
@@ -146,16 +146,79 @@ describe("Antigravity adapter", () => {
     expect(buildSummary([{ provider: "antigravity", roots: 1, result: singapore }], yearPeriod(2027, "Asia/Singapore", Date.parse("2027-02-01T00:00:00Z")), Date.parse("2027-02-01T00:00:00Z")).sessions).toBe(1)
   })
 
-  test("only gemini-4-hydrogen and its documented thinking levels are priced, at one rate", () => {
+  // Live-tested: gemini-4-hydrogen-low (the accepted fixtures). Every other name below is synthetic,
+  // taken from Antigravity's documented model list and checked against Google's API model pages.
+  const dec12 = Date.parse("2026-12-12T09:57:09Z")
+  const perMillion = (model: string, ms = dec12) => antigravityPrice(model, 1_000_000, 1_000_000, 1_000_000, ms)
+  const usdPerMillion = (input: number, output: number, read: number) => BigInt(Math.round((input + output + read) * 1_000_000)) * 1_000_000n
+
+  test("live-tested Hydrogen keeps its exact quote, with cache reads charged once", () => {
     // Case 2's second step: 2,253 uncached × $1.50 + 8,413 cache reads × $0.075 + 83 output × $7.50.
-    const quote = { picodollars: 3_379_500_000n + 630_975_000n + 622_500_000n, unrecordedThinking: true }
-    for (const model of ["gemini-4-hydrogen", "gemini-4-hydrogen-low", "gemini-4-hydrogen-medium", "gemini-4-hydrogen-high", "gemini-4-hydrogen-xhigh"]) {
-      expect(antigravityPrice(model, 2_253, 83, 8_413)).toEqual(quote)
+    expect(antigravityPrice("gemini-4-hydrogen-low", 2_253, 83, 8_413, dec12))
+      .toEqual({ picodollars: 3_379_500_000n + 630_975_000n + 622_500_000n, unrecordedThinking: true, unloggedCacheWrites: false })
+    expect(antigravityPrice("gemini-4-hydrogen-low", 2_253, 83, undefined, dec12)).toBeUndefined()
+  })
+
+  test("documented Gemini models and their published thinking levels share one Standard rate", () => {
+    const table: [string, string[], [number, number, number]][] = [
+      ["gemini-4-hydrogen", ["low", "medium", "high", "xhigh"], [1.5, 7.5, 0.075]],
+      ["gemini-4-neon", ["low", "medium", "high", "xhigh"], [3, 15, 0.15]],
+      ["gemini-4-carbon", ["low", "medium", "high"], [4, 20, 0.2]],
+      ["gemini-4-argon", ["low", "medium", "high"], [4, 20, 0.2]],
+      ["gemini-3.8-flash", ["low", "medium", "high"], [0.75, 3.75, 0.075]],
+      ["gemini-3.6-flash", ["low", "medium", "high"], [0.75, 3.75, 0.075]],
+    ]
+    for (const [id, levels, rates] of table) {
+      for (const name of [id, ...levels.map((level) => `${id}-${level}`)]) {
+        expect(perMillion(name)?.picodollars).toBe(usdPerMillion(...rates))
+      }
     }
-    expect(antigravityPrice("gemini-4-hydrogen-low", 2_253, 83, undefined)).toBeUndefined()
-    for (const model of ["gemini-4-hydrogen-thinking", "gemini-4-hydrogen-extra", "Gemini-4-Hydrogen-Low", "models/gemini-4-hydrogen-low", "gemini-4-neon-low", "gemini-4-argon-high", "gpt-6.3-astra", undefined]) {
-      expect(antigravityPrice(model, 2_253, 83, 8_413)).toBeUndefined()
+    // Levels a model does not publish stay unpriced.
+    for (const name of ["gemini-4-carbon-xhigh", "gemini-4-argon-xhigh", "gemini-3.8-flash-xhigh", "gemini-4-hydrogen-max", "gemini-4-neon-max"]) {
+      expect(perMillion(name)).toBeUndefined()
     }
+  })
+
+  test("Flash takes its published 2027 rate, and Gemini 4 quotes flag unlogged cache writes from January 12, 2027", () => {
+    expect(perMillion("gemini-3.8-flash-high", Date.parse("2026-12-31T23:59:59Z"))?.picodollars).toBe(usdPerMillion(0.75, 3.75, 0.075))
+    expect(perMillion("gemini-3.8-flash-high", Date.parse("2027-01-01T00:00:00Z"))?.picodollars).toBe(usdPerMillion(1.5, 7.5, 0.15))
+    expect(perMillion("gemini-3.6-flash", Date.parse("2027-06-01T00:00:00Z"))).toMatchObject({ unloggedCacheWrites: false })
+    expect(perMillion("gemini-4-neon-high", Date.parse("2027-01-11T23:59:59Z"))).toMatchObject({ picodollars: usdPerMillion(3, 15, 0.15), unloggedCacheWrites: false })
+    expect(perMillion("gemini-4-neon-high", Date.parse("2027-01-12T00:00:00Z"))).toMatchObject({ picodollars: usdPerMillion(3, 15, 0.15), unloggedCacheWrites: true })
+    const totals = emptyPricing()
+    recordPrice(totals, 3_000_000, perMillion("gemini-4-neon-high", Date.parse("2027-01-12T00:00:00Z")))
+    expect(pricingLines(summarizePricing([totals]))).toEqual(expect.arrayContaining([
+      "Antigravity thinking tokens are not in its logs, so the estimate leaves them out (1 records).",
+      "Gemini 4 cache writes are billed from January 12, 2027 but are not in Antigravity logs, so the estimate leaves them out (1 records).",
+    ]))
+  })
+
+  test("Claude, deprecated, preview, composite and undocumented names stay unpriced", () => {
+    for (const model of [
+      // Claude: Antigravity logs carry no cache write count, which Anthropic bills at a premium.
+      "claude-opus-5-5", "claude-opus-5-5-medium", "claude-opus-5-5-thinking", "claude-sonnet-5-5", "claude-sonnet-5-5-thinking", "model_placeholder_m402",
+      // No published rate for the exact model: deprecated, preview-only or a planner and executor pair.
+      "gemini-3.7-flash-high", "gemini-3.1-pro-high", "gemini-3.1-pro-low", "gemini-3.1-pro-preview", "gemini-pro-orchestrator", "gemini-pro-orchestrator-neon",
+      "gpt-oss-120b-medium", "gemini-4-hydrogen-thinking", "gemini-4-hydrogen-extra", "Gemini-4-Hydrogen-Low", "models/gemini-4-hydrogen-low", "gemini-4-live", "gpt-6.3-astra",
+    ]) {
+      expect(perMillion(model)).toBeUndefined()
+    }
+    expect(antigravityPrice(undefined, 1, 1, 1, dec12)).toBeUndefined()
+  })
+
+  test("a synthetic mixed-model conversation prices each step by its own model and counts Claude unpriced", async () => {
+    const file = join(logsDir(tempDir(), "mixed"), "transcript.jsonl")
+    const rows = [
+      start("2026-07-01T00:00:00Z"),
+      planner({ step: 1, at: "2026-07-01T00:00:01Z", model: "gemini-4-neon-high", input: 1_000_000, output: 100_000, cache: 2_000_000 }),
+      planner({ step: 2, at: "2026-07-01T00:00:02Z", model: "claude-opus-5-5-medium", input: 500_000, output: 50_000, cache: 0 }),
+    ]
+    writeJSONL(file, [...rows, rows[1]])
+    const result = await read([file])
+    expect(result.tokens).toMatchObject({ input: 3_000_000 + 500_000, output: 150_000, cacheRead: 2_000_000 })
+    expect(result.stats.duplicateRecords).toBe(1)
+    // Neon: $3 + 100K × $15 + 2M × $0.15 = $3 + $1.50 + $0.30.
+    expect(summarizePricing([result.pricing])).toMatchObject({ amountUSD: "4.80", pricedRecords: 1, unpricedRecords: 1, unpricedTokens: 550_000, unrecordedThinkingRecords: 1 })
   })
 
   test("conversation IDs come from the brain layout and fall back to the folder", () => {

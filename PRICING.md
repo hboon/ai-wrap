@@ -55,20 +55,53 @@ charges, savings, credits and non-token fees.
   `gemini-4-hydrogen-low`. Antigravity's [models page](https://antigravity.google/docs/models/)
   describes `low`, `medium`, `high` and `xhigh` as thinking levels of the named
   model, and its [headless docs](https://antigravity.google/docs/cli/headless/)
-  list `gemini-4-hydrogen-low` as "Gemini 4 Hydrogen (Low)". The
-  [Gemini 4 Hydrogen model page](https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen)
-  (checked 2026-12-12) lists the same four levels as the API's thinking
-  setting on the one model `gemini-4-hydrogen`, at one price that bills thinking
-  as output: Standard paid tier $1.50 input, $0.075 cached input and $7.50
-  output per million tokens, with no long-context tier. ai-wrap applies that
-  rate to `gemini-4-hydrogen` and its four level names only. Every other
-  Antigravity name, such as other Gemini 4 models, stays unpriced. This is an
-  API-equivalent estimate: Antigravity's
+  list the CLI slugs, such as `gemini-4-hydrogen-low` for "Gemini 4 Hydrogen
+  (Low)". Each Gemini API model page below (checked 2026-12-12) gives one
+  Standard paid price that already bills thinking as output, so every thinking
+  level of a model takes that model's rate. ai-wrap prices the bare API ID and
+  only the levels the page publishes, with no long-context tier for any of them:
+
+  | Antigravity names | Gemini API model | Input / cached input / output per 1M |
+  | --- | --- | --- |
+  | `gemini-4-hydrogen`, `-low`, `-medium`, `-high`, `-xhigh` | [gemini-4-hydrogen](https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen) | $1.50 / $0.075 / $7.50 |
+  | `gemini-4-neon`, `-low`, `-medium`, `-high`, `-xhigh` | [gemini-4-neon](https://ai.google.dev/gemini-api/docs/models/gemini-4-neon) | $3.00 / $0.15 / $15.00 |
+  | `gemini-4-carbon`, `-low`, `-medium`, `-high` | [gemini-4-carbon](https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon) | $4.00 / $0.20 / $20.00 |
+  | `gemini-4-argon`, `-low`, `-medium`, `-high` | [gemini-4-argon](https://ai.google.dev/gemini-api/docs/models/gemini-4-argon) | $4.00 / $0.20 / $20.00 |
+  | `gemini-3.8-flash`, `-low`, `-medium`, `-high` | [gemini-3.8-flash](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash) | $0.75 / $0.075 / $3.75 through 2026; $1.50 / $0.15 / $7.50 from January 1, 2027 |
+  | `gemini-3.6-flash`, `-low`, `-medium`, `-high` | [gemini-3.6-flash](https://ai.google.dev/gemini-api/docs/models/gemini-3.6-flash) | $0.75 / $0.075 / $3.75 through 2026; $1.50 / $0.15 / $7.50 from January 1, 2027 |
+
+  Gemini 4 Argon is deprecated: from December 15, 2026, Google routes API
+  requests for it to Gemini 4 Carbon, which has the same rates.
+  Only `gemini-4-hydrogen-low` has been seen in real Antigravity logs; the
+  other names come from the documentation and are covered by synthetic tests.
+  Google publishes the Flash price change without a time zone; ai-wrap applies
+  it from midnight UTC. The Flash pages also list an hourly storage fee for
+  explicit caching, which is not a token charge and is left out. Google's
+  [pricing page](https://ai.google.dev/gemini-api/docs/pricing) adds paid
+  Gemini 4 cache writes from January 12, 2027. Antigravity logs carry no
+  cache write count, so Gemini 4 records from that date are still priced
+  without writes and the output reports how many.
+
+  Some Antigravity models stay unpriced:
+
+  - Claude Opus 5.5 and Claude Sonnet 5.5, including their Thinking variants.
+    Anthropic bills cache writes at 1.25 or 2 times input, and Antigravity's
+    documented usage fields (`input_tokens`, `output_tokens`,
+    `thinking_tokens`, `cache_read_tokens`, `total_tokens`) have no write
+    count. ai-wrap's Claude pricing never prices a record without one. The
+    logs also don't say whether Google served the request through a regional
+    endpoint, which can cost 10% more, and Antigravity documents no CLI slug
+    for these models.
+  - Gemini 3.7 Flash: deprecated, with no published rate. The API reroutes
+    its requests to 3.8 Flash, but that says nothing about Antigravity.
+  - Gemini 3.1 Pro: the API lists only `gemini-3.1-pro-preview`, and no
+    document says Antigravity's "Gemini 3.1 Pro" is that preview.
+  - Orchestrator (`gemini-pro-orchestrator`, `gemini-pro-orchestrator-neon`):
+    a planner and an executor model together, with no single rate.
+
+  This is an API-equivalent estimate: Antigravity's
   [plans](https://antigravity.google/docs/plans/?app=antigravity) include
   usage in a quota, and nothing in the logs says what, if anything, was paid.
-  Google's [pricing page](https://ai.google.dev/gemini-api/docs/pricing) adds
-  paid Gemini 4 cache writes from January 12, 2027; they are not in the
-  2026-12-12 snapshot, and Antigravity logs carry no cache write count.
 
 The pinned [MIT-licensed ccusage source](https://github.com/ccusage/ccusage/tree/997ad7f90189867d9f218aa0e7401586e3b9fde8)
 helped verify how older Codex logs carry model context. The embedded table
@@ -85,7 +118,14 @@ price-neutral for every model, which lands on the `gemini-4-hydrogen` row of
 its embedded models.dev snapshot ($1.50, $0.075 and $7.50, matching Google).
 Its report commands also fetch LiteLLM and models.dev rates unless run with
 `--offline`. ai-wrap reaches the same rate from Google's own documentation,
-for the documented Hydrogen names only, embedded offline.
+for the documented Gemini names in the table above only, embedded offline.
+
+For Claude in Antigravity, ccusage maps an internal placeholder (`m402`) to
+`claude-opus-5-5` and prices it from the same Anthropic catalog it uses for
+Claude Code, switching to the Vertex AI listing when the row records Vertex as
+the host. It reads cache writes from a field in the conversation database
+that the transcripts ai-wrap reads don't have. So ccusage can price Claude
+there at Claude Code's rates, but ai-wrap, reading transcripts, cannot.
 
 ## How ai-wrap prices a record
 

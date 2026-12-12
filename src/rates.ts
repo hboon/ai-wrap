@@ -121,17 +121,33 @@ export function codexRates(model: string, input: number, tier: string | undefine
   }
 }
 
-// Antigravity logs name the model with its thinking level (for example `gemini-4-hydrogen-low`). Google
-// documents those levels as the Gemini API's thinkingLevel setting on the same model, billed at one rate.
-// Only exact documented IDs are listed, at Gemini API Standard paid rates. See PRICING.md.
-const hydrogen: TokenRates = [1.5, 7.5, 0.075]
-const antigravity = new Map<string, { standard: TokenRates }>(
-  ["", "-low", "-medium", "-high", "-xhigh"].map((level) => [`gemini-4-hydrogen${level}`, { standard: hydrogen }]),
+// Antigravity logs name a Gemini model with its thinking level (for example `gemini-4-hydrogen-low`). Google
+// documents the levels as thinking settings of the same Gemini API model, whose one price already bills
+// thinking as output. Only exact documented IDs are listed, at Standard paid rates. See PRICING.md.
+type GeminiRates = {
+  standard: TokenRates
+  /** Published scheduled rate change: usage from `fromMs` (UTC) takes `rates`. */
+  change?: { fromMs: number; rates: TokenRates }
+  /** Paid cache writes start here. Antigravity logs carry no write count, so later quotes say they leave writes out. */
+  cacheWritesFromMs?: number
+}
+const gemini4CacheWrites = Date.UTC(2027, 0, 12)
+const flashIn2027 = { fromMs: Date.UTC(2027, 0, 1), rates: [1.5, 7.5, 0.15] as TokenRates }
+const geminiModels: [id: string, levels: string[], rates: GeminiRates][] = [
+  ["gemini-4-hydrogen", ["low", "medium", "high", "xhigh"], { standard: [1.5, 7.5, 0.075], cacheWritesFromMs: gemini4CacheWrites }],
+  ["gemini-4-neon", ["low", "medium", "high", "xhigh"], { standard: [3, 15, 0.15], cacheWritesFromMs: gemini4CacheWrites }],
+  ["gemini-4-carbon", ["low", "medium", "high"], { standard: [4, 20, 0.2], cacheWritesFromMs: gemini4CacheWrites }],
+  ["gemini-4-argon", ["low", "medium", "high"], { standard: [4, 20, 0.2], cacheWritesFromMs: gemini4CacheWrites }],
+  ["gemini-3.8-flash", ["low", "medium", "high"], { standard: [0.75, 3.75, 0.075], change: flashIn2027 }],
+  ["gemini-3.6-flash", ["low", "medium", "high"], { standard: [0.75, 3.75, 0.075], change: flashIn2027 }],
+]
+const antigravity = new Map<string, GeminiRates>(
+  geminiModels.flatMap(([id, levels, rates]) => [id, ...levels.map((level) => `${id}-${level}`)].map((name) => [name, rates] as const)),
 )
 
-export function antigravityRates(model: string, _prompt: number) {
+export function antigravityRates(model: string, ms: number) {
   const entry = antigravity.get(model)
   if (!entry) return
-  const [input, output, read] = entry.standard
-  return { input, output, read }
+  const [input, output, read] = entry.change && ms >= entry.change.fromMs ? entry.change.rates : entry.standard
+  return { input, output, read, cacheWritesUnlogged: entry.cacheWritesFromMs !== undefined && ms >= entry.cacheWritesFromMs }
 }

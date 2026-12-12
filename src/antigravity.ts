@@ -123,7 +123,7 @@ export function antigravityAdapter(period: Period): Adapter {
         tokens.cacheRead += step.cacheRead
         tokens.cacheKnownInput += prompt!
       }
-      recordPrice(pricing, (prompt ?? 0) + (step.output ?? 0), antigravityPrice(step.model, step.input, step.output, step.cacheRead))
+      recordPrice(pricing, (prompt ?? 0) + (step.output ?? 0), antigravityPrice(step.model, step.input, step.output, step.cacheRead, step.ms))
       firstUsageMs = firstUsageMs === null ? step.ms : Math.min(firstUsageMs, step.ms)
       lastUsageMs = lastUsageMs === null ? step.ms : Math.max(lastUsageMs, step.ms)
     }

@@ -11,6 +11,7 @@ interface Quote {
   assumedThirtyMinuteWrite?: boolean
   unknownCodexWrites?: boolean
   unrecordedThinking?: boolean
+  unloggedCacheWrites?: boolean
 }
 
 export interface PricingTotals {
@@ -25,13 +26,15 @@ export interface PricingTotals {
   unknownCodexWriteRecords: number
   /** Priced records whose logs omit billable thinking tokens, so the estimate leaves them out. */
   unrecordedThinkingRecords: number
+  /** Priced records from when paid cache writes apply but the logs carry no write count. */
+  unloggedCacheWriteRecords: number
 }
 
 export function emptyPricing(): PricingTotals {
   return {
     picodollars: 0n, pricedRecords: 0, unpricedRecords: 0, pricedTokens: 0, unpricedTokens: 0,
     assumedStandardTierRecords: 0, assumedFiveMinuteWriteRecords: 0, assumedThirtyMinuteWriteRecords: 0,
-    unknownCodexWriteRecords: 0, unrecordedThinkingRecords: 0,
+    unknownCodexWriteRecords: 0, unrecordedThinkingRecords: 0, unloggedCacheWriteRecords: 0,
   }
 }
 
@@ -49,6 +52,7 @@ export function recordPrice(totals: PricingTotals, tokens: number, quote: Quote 
   if (quote.assumedThirtyMinuteWrite) totals.assumedThirtyMinuteWriteRecords++
   if (quote.unknownCodexWrites) totals.unknownCodexWriteRecords++
   if (quote.unrecordedThinking) totals.unrecordedThinkingRecords++
+  if (quote.unloggedCacheWrites) totals.unloggedCacheWriteRecords++
 }
 
 function charge(tokens: number, usdPerMillion: number): bigint {
@@ -120,11 +124,15 @@ export function codexPrice(
  * Antigravity reports uncached input and cache reads separately, so each is charged once at its own rate.
  * The API bills thinking as output, but saved logs omit thinking tokens; the quote leaves them out and says so.
  */
-export function antigravityPrice(model: string | undefined, input: number | undefined, output: number | undefined, read: number | undefined): Quote | undefined {
+export function antigravityPrice(model: string | undefined, input: number | undefined, output: number | undefined, read: number | undefined, ms: number): Quote | undefined {
   if (!model || input === undefined || output === undefined || read === undefined) return
-  const rates = antigravityRates(model, input + read)
+  const rates = antigravityRates(model, ms)
   if (!rates) return
-  return { picodollars: charge(input, rates.input) + charge(read, rates.read) + charge(output, rates.output), unrecordedThinking: true }
+  return {
+    picodollars: charge(input, rates.input) + charge(read, rates.read) + charge(output, rates.output),
+    unrecordedThinking: true,
+    unloggedCacheWrites: rates.cacheWritesUnlogged,
+  }
 }
 
 export interface PricingSummary extends Omit<PricingTotals, "picodollars"> {
@@ -150,6 +158,7 @@ export function summarizePricing(totals: PricingTotals[]): PricingSummary {
     sum.assumedThirtyMinuteWriteRecords += total.assumedThirtyMinuteWriteRecords
     sum.unknownCodexWriteRecords += total.unknownCodexWriteRecords
     sum.unrecordedThinkingRecords += total.unrecordedThinkingRecords
+    sum.unloggedCacheWriteRecords += total.unloggedCacheWriteRecords
   }
   const { picodollars, ...coverage } = sum
   const cents = (picodollars + PICODOLLARS_PER_CENT / 2n) / PICODOLLARS_PER_CENT
@@ -181,6 +190,7 @@ export function pricingLines(pricing: PricingSummary): string[] {
     pricing.assumedThirtyMinuteWriteRecords > 0 && `30-minute Codex cache writes assumed where the duration was missing (${grouped(pricing.assumedThirtyMinuteWriteRecords)} records).`,
     pricing.unknownCodexWriteRecords > 0 && `Codex input without a paid cache-write breakdown valued at the uncached rate (${grouped(pricing.unknownCodexWriteRecords)} records).`,
     pricing.unrecordedThinkingRecords > 0 && `Antigravity thinking tokens are not in its logs, so the estimate leaves them out (${grouped(pricing.unrecordedThinkingRecords)} records).`,
+    pricing.unloggedCacheWriteRecords > 0 && `Gemini 4 cache writes are billed from January 12, 2027 but are not in Antigravity logs, so the estimate leaves them out (${grouped(pricing.unloggedCacheWriteRecords)} records).`,
   ].filter((line): line is string => typeof line === "string")
   return [
     `${value} (USD estimate, ${pricing.asOf} snapshot).`,

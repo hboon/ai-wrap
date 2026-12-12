@@ -7,8 +7,8 @@ export const SUMMARY_SCHEMA = "ai-wrap.summary/1"
 
 /** Notes about the API-rate estimate, left out with the estimate itself. */
 export const PRICING_NOTES = [
-  "Gemini 4 Hydrogen thinking levels (like gemini-4-hydrogen-low) are valued at Google's Standard paid Gemini API rates for gemini-4-hydrogen. Antigravity plans include usage in a quota, so this is not money spent.",
-  "Some Antigravity usage names a model without a published API rate or lacks a token count, so it is counted but not priced.",
+  "Antigravity Gemini models and their thinking levels (like gemini-4-hydrogen-low) are valued at Google's Standard paid Gemini API rates for the same model. Antigravity plans include usage in a quota, so this is not money spent.",
+  "Some Antigravity usage is counted but not priced: Claude models (their cache writes are not logged), models without a published API rate, or steps missing a token count.",
 ]
 
 export const PROVIDER_NAMES: Record<Provider, string> = { claude: "Claude Code", codex: "Codex", antigravity: "Antigravity" }
