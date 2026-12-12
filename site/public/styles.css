@@ -62,7 +62,7 @@ p code, li code, td code { white-space: nowrap; }
 
 .topbar { border-bottom: 1px solid var(--rule); background: rgba(12, 22, 18, 0.88); position: sticky; top: 0; z-index: 5; backdrop-filter: blur(8px); }
 .topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; }
-.wordmark { font: 900 26px/1 var(--display); color: var(--ink); text-decoration: none; letter-spacing: 0.01em; }
+.wordmark { display: inline-flex; align-items: center; gap: 8px; font: 900 26px/1 var(--display); color: var(--ink); text-decoration: none; letter-spacing: 0.01em; }
 .topbar nav { display: flex; gap: 22px; }
 .topbar nav a { font: 500 13px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); text-decoration: none; }
 .topbar nav a:hover { color: var(--accent); }

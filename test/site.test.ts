@@ -63,6 +63,14 @@ describe("ai-wrap.com site", () => {
   })
 
   for (const page of ["index.html", "404.html"]) {
+    test(`${page} uses the AI Wrap favicon and touch icon`, () => {
+      const source = readFileSync(join(publicDir, page), "utf8")
+      const icons = source.match(/<link rel="icon"[^>]*>/g) ?? []
+      expect(attr("href", icons.join(""))).toEqual(expect.arrayContaining(["/favicon.svg", "/favicon.ico"]))
+      expect(source).toMatch(/<link rel="apple-touch-icon"[^>]*href="\/apple-touch-icon\.png"/)
+      expect(pngSize(join(publicDir, "apple-touch-icon.png"))).toEqual({ width: 180, height: 180 })
+    })
+
     test(`${page} loads only files from this site, and they exist`, () => {
       const source = readFileSync(join(publicDir, page), "utf8")
       const loaded = [...attr("src", source), ...attr("srcset", source), ...[...source.matchAll(/<link [^>]*href="([^"]*)"/g)].map((match) => match[1])]
