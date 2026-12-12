@@ -142,7 +142,7 @@
       <h2 id="numbers-title">What the numbers mean</h2>
       <div class="defs">
         <p><strong>Session starts</strong> counts top-level sessions you started in the year. Subagents add tokens but don't count as new sessions.</p>
-        <p><strong>Total tokens</strong> is input plus output. Cache reads are already part of input, and reasoning tokens are already part of output, so AI Wrap doesn't add them twice. Records repeated across streamed blocks, resumed sessions and backups count once.</p>
+        <p><strong>Total tokens</strong> is input plus output. Cache reads are already part of input, and reasoning tokens are already part of output, so AI Wrap doesn't add them twice. Antigravity reports cache reads separately, so AI Wrap adds them to its input once. Records repeated across streamed blocks, resumed sessions and backups count once.</p>
         <p><strong>Cache share</strong> is cache reads divided by input tokens. It measures token volume, not how many requests hit the cache.</p>
         <p><strong>Busiest hour</strong> is the local hour with the most session starts. AI Wrap leaves it out when there are fewer than five starts or two hours tie.</p>
         <p><strong>$ at API rates</strong> prices your logged tokens with a rate table built into AI Wrap (dated December 12, 2026). It isn't your bill and ignores subscriptions and plan quotas. Antigravity's Gemini models are priced without thinking tokens, which its logs leave out. Its Claude models stay unpriced because the logs leave out cache writes. Add <code>--no-pricing</code> to hide it.</p>
@@ -211,7 +211,7 @@
         </details>
         <details>
           <summary><h3>I use more than one Claude Code or Codex account. Can I combine them?</h3></summary>
-          <p>Yes. Add <code>--claude-root</code> or <code>--codex-root</code> once for each config folder. AI Wrap counts a log that shows up in two folders once.</p>
+          <p>Yes. Add <code>--claude-root</code>, <code>--codex-root</code> or <code>--antigravity-root</code> once for each config folder. AI Wrap counts a log that shows up in two folders once.</p>
         </details>
         <details>
           <summary><h3>Does AI Wrap read Cursor, Gemini CLI or Copilot logs?</h3></summary>
