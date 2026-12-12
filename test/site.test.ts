@@ -56,10 +56,10 @@ describe("ai-wrap.com site", () => {
     expect(decode(maker)).toContain("Made by Boon, who also makes LinkBunny")
   })
 
-  test("the sample poster is the accepted public poster and is labelled as made up", () => {
+  test("the site uses the accepted public poster without a disclaimer", () => {
     const poster = readFileSync(join(publicDir, "media", "sample-poster.png"))
     expect(createHash("sha256").update(poster).digest("hex")).toBe(acceptedPosterSHA256)
-    expect(html).toContain("Sample poster. The numbers are made up.")
+    expect(html).not.toMatch(/sample poster\.|the numbers are made up/i)
   })
 
   for (const page of ["index.html", "404.html"]) {

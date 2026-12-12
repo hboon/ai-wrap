@@ -94,7 +94,6 @@ h1 { font: 900 clamp(44px, 6vw, 76px)/0.95 var(--display); letter-spacing: -0.00
 .hero-poster .slot { position: absolute; left: -10px; right: -10px; top: 0; height: 12px; background: #050a08; border: 2px solid #2b3d31; border-radius: 3px; z-index: 2; }
 .hero-poster picture { display: block; overflow: hidden; border-radius: 0 0 6px 6px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--rule); }
 .hero-poster img { display: block; width: 100%; height: auto; }
-.hero-poster figcaption { font: 400 13px/1.4 var(--mono); color: var(--muted); margin-top: 14px; text-align: center; }
 @media (prefers-reduced-motion: no-preference) {
   .hero-poster picture { animation: print 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s both; }
   @keyframes print {
