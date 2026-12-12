@@ -1,0 +1,103 @@
+import { describe, expect, test } from "bun:test"
+import { createHash } from "node:crypto"
+import { existsSync, readFileSync } from "node:fs"
+import { join } from "node:path"
+
+const root = join(import.meta.dir, "..")
+const publicDir = join(root, "site", "public")
+const html = readFileSync(join(publicDir, "index.html"), "utf8")
+const cliSource = readFileSync(join(root, "src", "cli.ts"), "utf8")
+const acceptedPosterSHA256 = "4297203489256053879ec5430eeaa50aa4a9f6f37ef236d2e12539b77f429c04"
+
+function attr(name: string, source = html): string[] {
+  return [...source.matchAll(new RegExp(`\\s${name}="([^"]*)"`, "g"))].map((match) => match[1])
+}
+
+function meta(key: string): string | undefined {
+  const match = html.match(new RegExp(`<meta (?:name|property)="${key}" content="([^"]*)"`))
+  return match?.[1]
+}
+
+function pngSize(path: string): { width: number; height: number } {
+  const bytes = readFileSync(path)
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) }
+}
+
+function decode(text: string): string {
+  return text.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
+}
+
+describe("ai-wrap.com site", () => {
+  test("title, description and canonical fit the search plan", () => {
+    const title = html.match(/<title>([^<]*)<\/title>/)?.[1] ?? ""
+    const description = meta("description") ?? ""
+    expect(title).toBe("AI Wrap: Claude Code and Codex year in review video")
+    expect(title.length).toBeGreaterThanOrEqual(30)
+    expect(title.length).toBeLessThanOrEqual(60)
+    expect(description.length).toBeGreaterThanOrEqual(110)
+    expect(description.length).toBeLessThanOrEqual(160)
+    expect(html).toContain('<link rel="canonical" href="https://ai-wrap.com/">')
+    expect(meta("og:url")).toBe("https://ai-wrap.com/")
+  })
+
+  test("social image is the 1200x630 card served by this site", () => {
+    expect(meta("og:image")).toBe("https://ai-wrap.com/media/og.png")
+    expect(meta("twitter:image")).toBe("https://ai-wrap.com/media/og.png")
+    expect(pngSize(join(publicDir, "media", "og.png"))).toEqual({ width: 1200, height: 630 })
+  })
+
+  test("the sample poster is the accepted public poster and is labelled as made up", () => {
+    const poster = readFileSync(join(publicDir, "media", "sample-poster.png"))
+    expect(createHash("sha256").update(poster).digest("hex")).toBe(acceptedPosterSHA256)
+    expect(html).toContain("Sample poster. The numbers are made up.")
+  })
+
+  for (const page of ["index.html", "404.html"]) {
+    test(`${page} loads only files from this site, and they exist`, () => {
+      const source = readFileSync(join(publicDir, page), "utf8")
+      const loaded = [...attr("src", source), ...attr("srcset", source), ...[...source.matchAll(/<link [^>]*href="([^"]*)"/g)].map((match) => match[1])]
+      for (const url of loaded) {
+        if (url.startsWith("https://ai-wrap.com/")) continue
+        expect(url.startsWith("/")).toBe(true)
+        expect(existsSync(join(publicDir, url))).toBe(true)
+      }
+      for (const href of attr("href", source).filter((value) => value.startsWith("/") && value !== "/")) {
+        expect(existsSync(join(publicDir, href))).toBe(true)
+      }
+    })
+  }
+
+  test("files the stylesheet loads exist", () => {
+    const css = readFileSync(join(publicDir, "styles.css"), "utf8")
+    const urls = [...css.matchAll(/url\("([^"]+)"\)/g)].map((match) => match[1])
+    expect(urls.length).toBe(4)
+    for (const url of urls) expect(existsSync(join(publicDir, url))).toBe(true)
+  })
+
+  test("in-page anchors point at existing ids", () => {
+    const ids = new Set(attr("id"))
+    for (const href of attr("href").filter((value) => value.startsWith("#"))) expect(ids.has(href.slice(1))).toBe(true)
+  })
+
+  test("every option on the page exists in the CLI help", () => {
+    const options = new Set([...decode(html).matchAll(/(?<![\w-])(--[a-z][a-z-]*|-o)(?![\w-])/g)].map((match) => match[1]))
+    expect(options.size).toBeGreaterThan(10)
+    const parsed = cliSource.slice(cliSource.indexOf("parseArgs({"), cliSource.indexOf("}).values"))
+    for (const option of options) {
+      expect(cliSource).toMatch(new RegExp(`^\\s+(-\\w, )?${option}\\b`, "m"))
+      const definition = option === "-o" ? 'short: "o"' : option.slice(2)
+      expect(parsed).toContain(definition.includes(":") ? definition : `${/-/.test(definition) ? `"${definition}"` : definition}:`)
+    }
+  })
+
+  test("copy buttons copy the command shown next to them", () => {
+    const blocks = [...html.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>\s*<button type="button" class="copy" aria-live="polite" data-copy="([^"]*)">/g)]
+    expect(blocks.length).toBe(3)
+    for (const [, shown, copied] of blocks) expect(decode(shown).replace(/^\$ /, "")).toBe(copied)
+  })
+
+  test("the npm package does not ship the site", () => {
+    const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
+    expect(pkg.files.some((entry: string) => entry.startsWith("site"))).toBe(false)
+  })
+})

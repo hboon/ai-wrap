@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Wrap: Claude Code and Codex year in review video</title>
+<meta name="description" content="Turn your local Claude Code and Codex logs into a 15-second video, poster and share text. Free, MIT, no uploads.">
+<link rel="canonical" href="https://ai-wrap.com/">
+<meta name="theme-color" content="#0c1612">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AI Wrap">
+<meta property="og:url" content="https://ai-wrap.com/">
+<meta property="og:title" content="AI Wrap: Claude Code and Codex year in review video">
+<meta property="og:description" content="Turn your local Claude Code and Codex logs into a 15-second video, poster and share text. Free, MIT, no uploads.">
+<meta property="og:image" content="https://ai-wrap.com/media/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="AI Wrap: your coding agent year in review, with a sample poster">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AI Wrap: Claude Code and Codex year in review video">
+<meta name="twitter:description" content="Turn your local Claude Code and Codex logs into a 15-second video, poster and share text. Free, MIT, no uploads.">
+<meta name="twitter:image" content="https://ai-wrap.com/media/og.png">
+<meta name="twitter:image:alt" content="AI Wrap: your coding agent year in review, with a sample poster">
+<link rel="preload" href="/fonts/encode-sans-condensed-900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "AI Wrap",
+  "url": "https://ai-wrap.com/",
+  "description": "Turn your local Claude Code and Codex logs into a 15-second video, poster and share text.",
+  "applicationCategory": "DeveloperApplication",
+  "license": "https://opensource.org/licenses/MIT",
+  "codeRepository": "https://github.com/hboon/ai-wrap",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "image": "https://ai-wrap.com/media/og.png"
+}
+</script>
+<script src="/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="wordmark" href="/">AI Wrap</a>
+    <nav aria-label="Sections">
+      <a href="#make-yours">Make yours</a>
+      <a href="#numbers">Numbers</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/hboon/ai-wrap">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="kicker">AI WRAP / CLI</p>
+        <h1>Your year with Claude Code and Codex, as a <span class="nowrap">15-second</span> video</h1>
+        <p class="lead">AI Wrap reads the usage logs Claude Code and Codex already keep on your machine and turns them into a 15-second portrait video, a poster and share text. It shows how many sessions you started, how many tokens you used, how much of your input came from the prompt cache, your busiest hour and what those tokens would cost at API rates.</p>
+        <p class="cmd-intro">Try the sample first. It reads no logs and doesn't need FFmpeg:</p>
+        <div class="cmd cmd-hero">
+          <pre><code><span class="prompt" aria-hidden="true">$ </span>npx <span class="nowrap">@hboon/ai-wrap</span> <span class="nowrap">--demo</span> <span class="nowrap">--poster-only</span></code></pre>
+          <button type="button" class="copy" aria-live="polite" data-copy="npx @hboon/ai-wrap --demo --poster-only">Copy</button>
+        </div>
+        <p class="actions">
+          <a class="button primary" href="#make-yours">Make your own</a>
+          <a class="button" href="https://github.com/hboon/ai-wrap">Source on GitHub</a>
+        </p>
+        <p class="facts">Free and MIT licensed. Runs locally, with no account and no uploads.</p>
+      </div>
+      <figure class="hero-poster">
+        <div class="slot" aria-hidden="true"></div>
+        <picture>
+          <source srcset="/media/sample-poster-720.webp" type="image/webp">
+          <img src="/media/sample-poster.png" width="1080" height="1920" alt="Sample AI Wrap poster: 1,184 session starts, 106M total tokens, $174 at API rates, 78M of 100M input tokens were cache reads, busiest hour 10:00 pm">
+        </picture>
+        <figcaption>Sample poster. The numbers are made up.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="what-you-get">
+    <div class="wrap two-col">
+      <h2 id="what-you-get">What you get</h2>
+      <div>
+        <p>Run AI Wrap in the folder where you want the files. For 2026 it writes:</p>
+        <ul class="files">
+          <li><code>ai-wrap-2026.mp4</code><span>1080 × 1920, 15 seconds, silent, H.264</span></li>
+          <li><code>ai-wrap-2026.png</code><span>the closing frame, as a poster</span></li>
+          <li><code>ai-wrap-2026.txt</code><span>the same numbers as text, to paste next to the video</span></li>
+        </ul>
+        <p>AI Wrap never replaces a file. If <code>ai-wrap-2026.mp4</code> is already there, the next run writes <code>ai-wrap-2026-2.*</code>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="make-yours" aria-labelledby="make-yours-title">
+    <div class="wrap two-col">
+      <h2 id="make-yours-title">Make yours</h2>
+      <div>
+        <ol class="steps">
+          <li>
+            <h3>Check what your logs cover</h3>
+            <div class="cmd">
+              <pre><code><span class="prompt" aria-hidden="true">$ </span>npx <span class="nowrap">@hboon/ai-wrap</span> <span class="nowrap">--dry-run</span></code></pre>
+              <button type="button" class="copy" aria-live="polite" data-copy="npx @hboon/ai-wrap --dry-run">Copy</button>
+            </div>
+            <p>This prints the totals and each tool's first and last dates and writes nothing. Check the dates before you render. Claude Code deletes local transcripts after 30 days by default, so a December run often starts in November.</p>
+          </li>
+          <li>
+            <h3>Render the video</h3>
+            <div class="cmd">
+              <pre><code><span class="prompt" aria-hidden="true">$ </span>npx <span class="nowrap">@hboon/ai-wrap</span></code></pre>
+              <button type="button" class="copy" aria-live="polite" data-copy="npx @hboon/ai-wrap">Copy</button>
+            </div>
+            <p>This renders the current year to date from the default log folders, in your system time zone. In January, add <code>--year 2026</code> to get last year.</p>
+          </li>
+          <li>
+            <h3>Share it</h3>
+            <p>Post the MP4 or the PNG, and paste the text file next to it.</p>
+          </li>
+        </ol>
+        <h3 class="need">What you need</h3>
+        <ul class="plain">
+          <li>Node.js 24 or newer is best. Node 20 and Node 22 before 22.15 skip compressed Codex logs (<code>.jsonl.zst</code>) and tell you what's missing.</li>
+          <li>FFmpeg with libx264 for the video. On macOS, <code>brew install ffmpeg</code>. Without FFmpeg, AI Wrap still writes the poster and the text file.</li>
+        </ul>
+        <p>I've tested AI Wrap on Apple silicon macOS. Intel macOS, Linux and Windows builds of the renderer exist, but I haven't tested AI Wrap on them yet. If you use Bun, <code>bunx @hboon/ai-wrap</code> works the same way.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="numbers" aria-labelledby="numbers-title">
+    <div class="wrap two-col">
+      <h2 id="numbers-title">What the numbers mean</h2>
+      <div class="defs">
+        <p><strong>Session starts</strong> counts top-level sessions you started in the year. Subagents add tokens but don't count as new sessions.</p>
+        <p><strong>Total tokens</strong> is input plus output. Cache reads are already part of input, and reasoning tokens are already part of output, so AI Wrap doesn't add them twice. Records repeated across streamed blocks, resumed sessions and backups count once.</p>
+        <p><strong>Cache share</strong> is cache reads divided by input tokens. It measures token volume, not how many requests hit the cache.</p>
+        <p><strong>Busiest hour</strong> is the local hour with the most session starts. AI Wrap leaves it out when there are fewer than five starts or two hours tie.</p>
+        <p><strong>$ at API rates</strong> prices your logged tokens with a rate table built into AI Wrap (dated December 10, 2026). It isn't your bill and ignores subscriptions. Add <code>--no-pricing</code> to hide it.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band privacy" id="privacy" aria-labelledby="privacy-title">
+    <div class="wrap two-col">
+      <h2 id="privacy-title">Your logs stay on your machine</h2>
+      <div>
+        <p>The AI Wrap CLI makes no network requests. npm or Bun downloads the package, and after that it runs offline. The files AI Wrap writes hold aggregate numbers and dates, without prompts, code, file paths, project names or account IDs. AI Wrap only reads session logs and never writes to the log folders.</p>
+        <p>The QR code on the poster and video links to this site.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="options" aria-labelledby="options-title">
+    <div class="wrap two-col">
+      <h2 id="options-title">Options</h2>
+      <div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">Option</th><th scope="col">What it does</th></tr></thead>
+            <tbody>
+              <tr><td><code>--year 2025</code></td><td>A past calendar year</td></tr>
+              <tr><td><code>--tz Europe/Berlin</code></td><td>Bucket dates and hours in another time zone</td></tr>
+              <tr><td><code>-o ~/Movies</code></td><td>Write the files into another folder</td></tr>
+              <tr><td><code>--poster-only</code></td><td>Only the PNG, no FFmpeg needed</td></tr>
+              <tr><td><code>--no-video</code></td><td>The poster and text file, no video</td></tr>
+              <tr><td><code>--no-pricing</code></td><td>Hide the API-rate estimate</td></tr>
+              <tr><td><code>--json --dry-run</code></td><td>Print the summary as JSON, write nothing</td></tr>
+              <tr><td><code>--claude-root &lt;dir&gt;</code></td><td>Add another Claude Code folder (repeatable)</td></tr>
+              <tr><td><code>--codex-root &lt;dir&gt;</code></td><td>Add another Codex folder (repeatable)</td></tr>
+              <tr><td><code>--no-default-roots</code></td><td>Only read the folders you list</td></tr>
+              <tr><td><code>--no-claude</code>, <code>--no-codex</code></td><td>Skip one tool</td></tr>
+              <tr><td><code>--ffmpeg &lt;path&gt;</code></td><td>Use a specific FFmpeg</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>By default AI Wrap reads Claude Code logs from <code>$CLAUDE_CONFIG_DIR</code>, <code>~/.claude</code> and <code>~/.config/claude</code>, and Codex logs from <code>$CODEX_HOME</code> and <code>~/.codex</code>. Run <code>npx @hboon/ai-wrap --help</code> for everything else. The <a href="https://github.com/hboon/ai-wrap#readme">README</a> covers log formats, duplicates, offline use and Windows.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="faq" aria-labelledby="faq-title">
+    <div class="wrap two-col">
+      <h2 id="faq-title">FAQ</h2>
+      <div class="faq">
+        <details>
+          <summary><h3>Why does my wrap only start a few weeks ago?</h3></summary>
+          <p>Claude Code removes local transcripts after 30 days unless you changed <code>cleanupPeriodDays</code>. AI Wrap can only count logs that are still on your machine. Logs from other machines and deleted logs are missing too. Run <code>--dry-run</code> to see each tool's dates.</p>
+        </details>
+        <details>
+          <summary><h3>Does AI Wrap upload my logs?</h3></summary>
+          <p>No. The AI Wrap CLI makes no network requests and has no telemetry. npm or Bun contacts its registry only to download the package.</p>
+        </details>
+        <details>
+          <summary><h3>Is the dollar amount what I paid?</h3></summary>
+          <p>No. AI Wrap prices your logged tokens at the API rates built into the CLI. Subscriptions, invoices and discounts aren't included. If some models aren't in the rate table, AI Wrap shows the amount as a subtotal with its coverage.</p>
+        </details>
+        <details>
+          <summary><h3>Do I need FFmpeg?</h3></summary>
+          <p>Only for the video. <code>--poster-only</code> writes the PNG without it. If FFmpeg is missing when you ask for a video, AI Wrap writes the poster and text file and exits with code 3.</p>
+        </details>
+        <details>
+          <summary><h3>I use more than one Claude Code or Codex account. Can I combine them?</h3></summary>
+          <p>Yes. Add <code>--claude-root</code> or <code>--codex-root</code> once for each config folder. AI Wrap counts a log that shows up in two folders once.</p>
+        </details>
+        <details>
+          <summary><h3>Does AI Wrap read Cursor, Gemini or Copilot logs?</h3></summary>
+          <p>No. AI Wrap reads Claude Code and Codex logs only.</p>
+        </details>
+        <details>
+          <summary><h3>Can I make last year's wrap in January?</h3></summary>
+          <p>Yes. Run <code>npx @hboon/ai-wrap --year 2026</code>. Without <code>--year</code>, AI Wrap renders the current year to date.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <p>AI Wrap is free and open source under the MIT license. <a href="https://github.com/hboon/ai-wrap">GitHub</a> · <a href="https://www.npmjs.com/package/@hboon/ai-wrap">npm</a> · <a href="https://github.com/hboon/ai-wrap/issues">Report an issue</a></p>
+    <p class="maker">Made by Boon, who also makes <a class="signature" href="https://getlinkbunny.com"><img src="/media/linkbunny-logo-96.png" width="24" height="24" alt="">LinkBunny</a>.</p>
+  </div>
+</footer>
+</body>
+</html>

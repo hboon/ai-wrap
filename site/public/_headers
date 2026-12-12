@@ -1,0 +1,10 @@
+/*
+  Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff
+
+/fonts/*
+  Cache-Control: public, max-age=604800
+
+/media/*
+  Cache-Control: public, max-age=86400

@@ -9,6 +9,7 @@ Node CLI (TypeScript, ESM) that reads local Claude Code and Codex usage logs and
 - Types: `bun run typecheck`
 - Build: `bun run build` (tsc to `dist/`; `npm pack` runs it via `prepack`)
 - Sample render: `bun src/cli.ts --demo` in a scratch folder
+- Site (ai-wrap.com, static files in `site/public`, not in the npm package): preview with `bun site/preview.ts` (http://127.0.0.1:4620/), check with `bun test test/site.test.ts`
 
 ## Rules
 
