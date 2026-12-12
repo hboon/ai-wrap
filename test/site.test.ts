@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { createHash } from "node:crypto"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
+import { runInNewContext } from "node:vm"
 
 const root = join(import.meta.dir, "..")
 const publicDir = join(root, "site", "public")
@@ -28,6 +29,55 @@ function decode(text: string): string {
 }
 
 describe("ai-wrap.com site", () => {
+  test("Clicky counts only production visits and excludes custom URL data", () => {
+    const source = readFileSync(join(publicDir, "site.js"), "utf8")
+    const loader = html.match(/<script [^>]*src="\/site\.js"[^>]*>/g) ?? []
+    expect(loader).toHaveLength(1)
+    const [clickyId] = attr("data-clicky-id", loader[0])
+    function visit(url: string, referrer = "") {
+      const scripts: unknown[] = []
+      const window = {}
+      const document = {
+        referrer,
+        currentScript: { dataset: { clickyId } },
+        querySelectorAll: () => [],
+        createElement: () => ({ dataset: {} }),
+        head: { appendChild: (script: unknown) => scripts.push(script) },
+      }
+      runInNewContext(source, { document, window, URL, location: new URL(url) })
+      return { scripts, window }
+    }
+
+    const home = "https://ai-wrap.com/"
+    const page = visit(home + "?source=synthetic#privacy", "https://example.org/")
+    expect(page.scripts).toEqual([
+      { async: true, dataset: { id: "101516136" }, src: "https://static.getclicky.com/js" },
+    ])
+    expect(page.window).toMatchObject({
+      clicky_custom: { href: "/", cookies_disable: 1, sticky_data_disable: 1, outbound_disable: 1, heatmap_disable: 1 },
+    })
+    for (const url of [
+      "http://127.0.0.1:4620/",
+      "https://preview.pages.dev/",
+      home + "missing",
+      home + "?utm_custom[email]=synthetic",
+      home + "#utm_campaign=synthetic",
+      home + "#_heatmap",
+    ])
+      expect(visit(url).scripts).toEqual([])
+    expect(visit(home).scripts).toEqual(page.scripts)
+    expect(visit(home, "https://example.org/invite/private-token").scripts).toEqual([])
+    expect(visit(home, "https://example.org/?private=value").scripts).toEqual([])
+  })
+
+  test("Clicky permissions are limited to the script and collection paths", () => {
+    const headers = readFileSync(join(publicDir, "_headers"), "utf8")
+    expect(headers).toContain("script-src 'self' https://static.getclicky.com/js;")
+    expect(headers).toContain("connect-src https://in.getclicky.com/in.php;")
+    expect(headers).toContain("img-src 'self';")
+    expect(headers).not.toMatch(/unsafe-|\*\.getclicky|cloudflareinsights/)
+  })
+
   test("title, description and canonical fit the search plan", () => {
     const title = html.match(/<title>([^<]*)<\/title>/)?.[1] ?? ""
     const description = meta("description") ?? ""
@@ -71,7 +121,7 @@ describe("ai-wrap.com site", () => {
       expect(pngSize(join(publicDir, "apple-touch-icon.png"))).toEqual({ width: 180, height: 180 })
     })
 
-    test(`${page} loads only files from this site, and they exist`, () => {
+    test(`${page} references only local assets in its markup, and they exist`, () => {
       const source = readFileSync(join(publicDir, page), "utf8")
       const loaded = [...attr("src", source), ...attr("srcset", source), ...[...source.matchAll(/<link [^>]*href="([^"]*)"/g)].map((match) => match[1])]
       for (const url of loaded) {
