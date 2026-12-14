@@ -175,6 +175,21 @@ describe("ai-wrap.com site", () => {
     for (const [, shown, copied] of blocks) expect(decode(shown).replace(/^\$ /, "")).toBe(copied)
   })
 
+  test("requirements follow the render command and match the CLI", () => {
+    const render = html.indexOf('data-copy="npx @hboon/ai-wrap">')
+    const requirements = html.match(/<div class="requirements">[\s\S]*?<\/div>/)?.[0] ?? ""
+    expect(render).toBeGreaterThan(0)
+    expect(html.indexOf(requirements)).toBeGreaterThan(render)
+    expect(html.indexOf(requirements)).toBeLessThan(html.indexOf("<h3>Share it</h3>"))
+    const text = decode(requirements)
+    expect(text).toContain("exits with code 3")
+    expect(cliSource).toContain("3 poster and text written but no")
+    expect(text).toContain("Node.js 22.15 or newer")
+    expect(text).toContain("Node 20 and older Node 22 releases still run but skip compressed Codex logs (.jsonl.zst)")
+    expect(cliSource).toContain("Use Node 22.15 or newer.")
+    expect(text).toContain("Tested on Apple silicon macOS.")
+  })
+
   test("the npm package does not ship the site", () => {
     const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
     expect(pkg.files.some((entry: string) => entry.startsWith("site"))).toBe(false)

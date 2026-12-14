@@ -121,18 +121,21 @@
               <button type="button" class="copy" aria-live="polite" data-copy="npx @hboon/ai-wrap">Copy</button>
             </div>
             <p>This renders the current year to date from the default log folders, in your system time zone. In January, add <code>--year 2026</code> to get last year.</p>
+            <div class="requirements">
+              <h4 id="requirements">Requirements</h4>
+              <ul class="plain">
+                <li><strong>FFmpeg with libx264</strong> for the video. On macOS, <code>brew install ffmpeg</code>. Without it, AI Wrap writes the poster and text file and exits with code 3.</li>
+                <li><strong>Node.js 22.15 or newer</strong> for full history, ideally 24. Node 20 and older Node 22 releases still run but skip compressed Codex logs (<code>.jsonl.zst</code>) and tell you what's missing.</li>
+                <li><strong>Tested on Apple silicon macOS.</strong> Intel macOS, Linux and Windows builds of the renderer exist, but I haven't tested AI Wrap on them yet.</li>
+              </ul>
+            </div>
           </li>
           <li>
             <h3>Share it</h3>
             <p>Post the MP4 or the PNG, and paste the text file next to it.</p>
           </li>
         </ol>
-        <h3 class="need">What you need</h3>
-        <ul class="plain">
-          <li>Node.js 24 or newer is best. Node 20 and Node 22 before 22.15 skip compressed Codex logs (<code>.jsonl.zst</code>) and tell you what's missing.</li>
-          <li>FFmpeg with libx264 for the video. On macOS, <code>brew install ffmpeg</code>. Without FFmpeg, AI Wrap still writes the poster and the text file.</li>
-        </ul>
-        <p>I've tested AI Wrap on Apple silicon macOS. Intel macOS, Linux and Windows builds of the renderer exist, but I haven't tested AI Wrap on them yet. If you use Bun, <code>bunx @hboon/ai-wrap</code> works the same way.</p>
+        <p>If you use Bun, <code>bunx @hboon/ai-wrap</code> works the same way.</p>
       </div>
     </div>
   </section>
