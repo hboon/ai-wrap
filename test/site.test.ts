@@ -92,7 +92,7 @@ describe("ai-wrap.com site", () => {
   test("title, description and canonical fit the search plan", () => {
     const title = html.match(/<title>([^<]*)<\/title>/)?.[1] ?? ""
     const description = meta("description") ?? ""
-    expect(title).toBe("AI Wrap: Claude Code and Codex year in review video")
+    expect(title).toBe("AI Wrap: your Claude Code and Codex Wrapped video")
     expect(title.length).toBeGreaterThanOrEqual(30)
     expect(title.length).toBeLessThanOrEqual(60)
     expect(description.length).toBeGreaterThanOrEqual(110)
